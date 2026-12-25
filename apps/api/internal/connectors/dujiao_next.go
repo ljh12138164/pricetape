@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -341,9 +342,14 @@ func dujiaoSpecLabel(raw json.RawMessage) string {
 	if err := json.Unmarshal(raw, &m); err != nil || len(m) == 0 {
 		return ""
 	}
-	parts := make([]string, 0, len(m))
-	for _, v := range m {
-		if val := localizedText(v); val != "" {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if val := localizedText(m[k]); val != "" {
 			parts = append(parts, val)
 		}
 	}

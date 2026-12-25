@@ -83,7 +83,6 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 		return 0, 0
 	}
 
-	affectedSet := make(map[string]struct{})
 	for i, sh := range shops {
 		if ctx.Err() != nil {
 			break
@@ -102,18 +101,10 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 			continue
 		}
 		okCount++
-		for _, slug := range affected {
-			affectedSet[slug] = struct{}{}
-		}
-	}
-
-	if len(affectedSet) > 0 {
-		slugs := make([]string, 0, len(affectedSet))
-		for slug := range affectedSet {
-			slugs = append(slugs, slug)
-		}
-		if err := s.store.RecomputeAnomalies(ctx, slugs); err != nil {
-			s.logger.Warn("recompute anomalies failed", "err", err)
+		if len(affected) > 0 {
+			if err := s.store.RecomputeAnomalies(ctx, affected); err != nil {
+				s.logger.Warn("recompute anomalies failed", "shop", sh.Token, "err", err)
+			}
 		}
 	}
 	return okCount, errCount
@@ -141,7 +132,6 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 	}
 
 	inputs := make([]db.UpsertOfferInput, 0, len(rawItems))
-	anyInStock := false
 	for _, raw := range rawItems {
 		if raw.Price <= 0 {
 			continue
@@ -149,9 +139,6 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 		productSlug := domain.ClassifyProduct(raw.Title, raw.VariantName, raw.CategoryName)
 		if productSlug == "" {
 			continue
-		}
-		if raw.InStock {
-			anyInStock = true
 		}
 		inputs = append(inputs, db.UpsertOfferInput{
 			SourceKey:     raw.SourceKey,
@@ -173,17 +160,19 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 	}
 
 	now := time.Now()
-	nextTier := NextTier(sh.Tier, anyInStock, sh.LastChangedAt, now)
-	nextAt := now.Add(s.tierInterval(nextTier))
+	scheduleNext := func(anyInStock, anyChanged bool) (string, time.Time) {
+		tier := NextTier(sh.Tier, anyInStock, anyChanged, sh.LastChangedAt, now)
+		return tier, now.Add(s.tierInterval(tier))
+	}
 
-	outcome, err := s.store.UpsertShopOffers(ctx, sh, shopName, len(rawItems), inputs, nextTier, nextAt, durMs)
+	outcome, err := s.store.UpsertShopOffers(ctx, sh, shopName, len(rawItems), inputs, scheduleNext, durMs)
 	if err != nil {
 		s.logger.Error("persist shop offers failed", "shop", sh.Token, "err", err)
 		return nil, err
 	}
 
 	s.logger.Info("shop collected",
-		"shop", sh.Token, "platform", sh.Platform, "tier", nextTier,
+		"shop", sh.Token, "platform", sh.Platform, "tier", outcome.NextTier,
 		"raw", len(rawItems), "matched", outcome.OffersUpserted, "changed", outcome.AnyChanged,
 		"ms", durMs)
 	return outcome.AffectedProducts, nil
@@ -202,11 +191,14 @@ func (s *Scheduler) tierInterval(tier string) time.Duration {
 
 // NextTier auto-demotes shops with zero in-stock AI offers and no changes for 72h to cold,
 // and promotes cold shops back to warm as soon as stock returns.
-func NextTier(currentTier string, anyInStock bool, lastChangedAt *time.Time, now time.Time) string {
+func NextTier(currentTier string, anyInStock, anyChanged bool, lastChangedAt *time.Time, now time.Time) string {
 	if anyInStock {
-		if currentTier == domain.TierCold {
+		if currentTier == domain.TierCold || currentTier == "" {
 			return domain.TierWarm
 		}
+		return currentTier
+	}
+	if anyChanged {
 		if currentTier == "" {
 			return domain.TierWarm
 		}

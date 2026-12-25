@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -48,6 +48,7 @@ const DELIVERY_OPTIONS = [
   { value: "team_seat", label: "Team / 家庭车位" },
   { value: "card_code", label: "卡密 / 兑换码" },
   { value: "shared_pool", label: "共享 / 拼车" },
+  { value: "other", label: "其他形态" },
 ];
 
 const PLATFORM_OPTIONS = [
@@ -97,6 +98,8 @@ export function PriceBoard() {
   const [historyOffer, setHistoryOffer] = useState<Offer | null>(null);
   const [historyPoints, setHistoryPoints] = useState<HistoryPoint[]>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<string>("");
+  const historyReqRef = useRef<number>(0);
 
   const activeProduct = useMemo(
     () => products.find((p) => p.slug === activeSlug) || products[0],
@@ -112,36 +115,41 @@ export function PriceBoard() {
     }
   }, []);
 
-  const loadOffers = useCallback(async () => {
-    setLoadingOffers(true);
-    setErrorMsg("");
-    try {
-      const data = await fetchOffers(activeSlug, {
-        delivery_type: deliveryType,
-        platform,
-        in_stock: inStockOnly,
-        include_anomaly: includeAnomaly,
-        q: query,
-        sort,
-      });
-      setOffers(data.offers);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "加载报价失败");
-    } finally {
-      setLoadingOffers(false);
-    }
-  }, [activeSlug, deliveryType, platform, inStockOnly, includeAnomaly, query, sort]);
-
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      loadOffers();
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoadingOffers(true);
+      setErrorMsg("");
+      try {
+        const data = await fetchOffers(
+          activeSlug,
+          {
+            delivery_type: deliveryType,
+            platform,
+            in_stock: inStockOnly,
+            include_anomaly: includeAnomaly,
+            q: query,
+            sort,
+          },
+          ctrl.signal,
+        );
+        setOffers(data.offers);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(err instanceof Error ? err.message : "加载报价失败");
+      } finally {
+        if (!ctrl.signal.aborted) setLoadingOffers(false);
+      }
     }, query ? 220 : 0);
-    return () => window.clearTimeout(timer);
-  }, [loadOffers, query]);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [activeSlug, deliveryType, platform, inStockOnly, includeAnomaly, query, sort]);
 
   const handleVerify = async (offer: Offer) => {
     setVerifyMap((prev) => ({ ...prev, [offer.id]: { loading: true } }));
@@ -171,14 +179,24 @@ export function PriceBoard() {
   };
 
   const openHistory = async (offer: Offer) => {
+    const reqId = ++historyReqRef.current;
     setHistoryOffer(offer);
     setHistoryPoints([]);
+    setHistoryError("");
     setHistoryLoading(true);
     try {
       const res = await fetchOfferHistory(offer.id, 30);
-      setHistoryPoints(res.history);
+      if (historyReqRef.current === reqId) {
+        setHistoryPoints(res.history);
+      }
+    } catch (err) {
+      if (historyReqRef.current === reqId) {
+        setHistoryError(err instanceof Error ? err.message : "加载历史记录失败");
+      }
     } finally {
-      setHistoryLoading(false);
+      if (historyReqRef.current === reqId) {
+        setHistoryLoading(false);
+      }
     }
   };
 
@@ -328,7 +346,10 @@ export function PriceBoard() {
             <tbody>
               {offers.map((offer) => {
                 const vs = verifyMap[offer.id];
-                const freshIso = offer.last_verified_at || offer.last_observed_at;
+                const freshIso =
+                  offer.last_verified_at && Date.parse(offer.last_verified_at) > Date.parse(offer.last_observed_at)
+                    ? offer.last_verified_at
+                    : offer.last_observed_at;
                 return (
                   <tr key={offer.id} className={`offer-row ${offer.is_anomaly ? "anomaly" : ""}`}>
                     <td className="price-cell">
@@ -456,6 +477,8 @@ export function PriceBoard() {
 
             {historyLoading ? (
               <div className="empty-state">加载历史记录中...</div>
+            ) : historyError ? (
+              <div className="empty-state">加载失败：{historyError}</div>
             ) : historyPoints.length === 0 ? (
               <div className="empty-state">暂无近 30 天历史记录。</div>
             ) : (

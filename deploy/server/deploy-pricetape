@@ -29,14 +29,34 @@ ls -1dt "$WEB_ROOT"/releases/* 2>/dev/null | tail -n +4 | xargs -r rm -rf
 # Restart API container
 docker compose -f "$APP_DIR/compose.yaml" up -d api
 
-# Sync host Nginx under shared lock
+# Sync host Nginx under shared lock with automatic rollback if nginx -t fails
 (
   flock -w 30 9
+  BACKUP=""
+  if [ -f "$NGINX_VHOST" ]; then
+    BACKUP="$(mktemp)"
+    cp "$NGINX_VHOST" "$BACKUP"
+  fi
   cp "$BUNDLE_DIR/price.ljhboard.cn.conf" "$NGINX_VHOST"
-  nginx -t
+  if ! nginx -t; then
+    if [ -n "$BACKUP" ]; then
+      mv -f "$BACKUP" "$NGINX_VHOST"
+    else
+      rm -f "$NGINX_VHOST"
+    fi
+    exit 1
+  fi
+  rm -f "$BACKUP"
   systemctl reload nginx
 ) 9>"$NGINX_LOCK"
 
-# Smoke check
-curl -fsS --max-time 5 "http://127.0.0.1:18091/health" >/dev/null
-echo "pricetape deployed successfully"
+# Smoke check with startup retry window
+for attempt in 1 2 3 4 5; do
+  if curl -fsS --max-time 3 "http://127.0.0.1:18091/health" >/dev/null; then
+    echo "pricetape deployed successfully"
+    exit 0
+  fi
+  sleep 2
+done
+echo "pricetape health check failed after retries" >&2
+exit 1

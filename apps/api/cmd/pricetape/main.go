@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -105,8 +106,13 @@ func main() {
 		return
 	}
 
+	var bgWG sync.WaitGroup
 	if cfg.SchedulerEnabled {
-		go sched.Run(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			sched.Run(ctx)
+		}()
 	}
 
 	verifier := verify.New(store, reg, cfg.VerifyCooldown, cfg.VerifyTimeout)
@@ -129,6 +135,9 @@ func main() {
 	logger.Info("pricetape API listening", "addr", cfg.HTTPAddr)
 	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("http server error", "err", err)
+		stop()
+		bgWG.Wait()
 		os.Exit(1)
 	}
+	bgWG.Wait()
 }

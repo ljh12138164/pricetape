@@ -183,6 +183,7 @@ type ShopSyncOutcome struct {
 	OffersUpserted   int
 	AnyChanged       bool
 	AnyInStock       bool
+	NextTier         string
 	AffectedProducts []string
 }
 
@@ -192,8 +193,7 @@ func (s *Store) UpsertShopOffers(
 	shopName string,
 	itemsSeen int,
 	inputs []UpsertOfferInput,
-	nextTier string,
-	nextCollectAt time.Time,
+	scheduleNext func(anyInStock, anyChanged bool) (tier string, nextCollectAt time.Time),
 	durationMs int,
 ) (ShopSyncOutcome, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -215,18 +215,20 @@ func (s *Store) UpsertShopOffers(
 
 		var existingID int64
 		var oldPrice float64
+		var oldCurrency string
 		var oldInStock bool
 		err := tx.QueryRow(ctx, `
-			SELECT id, price::double precision, in_stock
+			SELECT id, price::double precision, currency, in_stock
 			FROM offers
 			WHERE shop_token = $1 AND source_key = $2`,
 			shop.Token, in.SourceKey,
-		).Scan(&existingID, &oldPrice, &oldInStock)
+		).Scan(&existingID, &oldPrice, &oldCurrency, &oldInStock)
 
 		riskFlags := in.RiskFlags
 		if riskFlags == nil {
 			riskFlags = []string{}
 		}
+		quickAnomaly := domain.QuickAnomalyCheck(in.Price, in.Title, in.VariantName)
 
 		if err == pgx.ErrNoRows {
 			var newID int64
@@ -234,14 +236,17 @@ func (s *Store) UpsertShopOffers(
 				INSERT INTO offers (
 					shop_token, source_key, product_slug, delivery_type, title, variant_name, category_name,
 					price, currency, stock_count, in_stock, auto_delivery, warranty_label, risk_flags,
+					is_anomaly, anomaly_reason,
 					source_url, verify_ref, first_seen_at, last_observed_at, last_changed_at, is_active
 				) VALUES (
 					$1, $2, $3, $4, $5, $6, $7,
 					$8, $9, $10, $11, $12, $13, $14,
-					$15, $16, NOW(), NOW(), NOW(), TRUE
+					$15, $16,
+					$17, $18, NOW(), NOW(), NOW(), TRUE
 				) RETURNING id`,
 				shop.Token, in.SourceKey, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
 				in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+				quickAnomaly.IsAnomaly, quickAnomaly.Reason,
 				in.SourceURL, in.VerifyRef,
 			).Scan(&newID)
 			if err != nil {
@@ -262,7 +267,7 @@ func (s *Store) UpsertShopOffers(
 			return outcome, err
 		}
 
-		eventType := detectChangeEvent(oldPrice, in.Price, oldInStock, in.InStock)
+		eventType := detectChangeEvent(oldPrice, in.Price, oldCurrency, in.Currency, oldInStock, in.InStock)
 		if eventType != "" {
 			outcome.AnyChanged = true
 		}
@@ -281,14 +286,17 @@ func (s *Store) UpsertShopOffers(
 				auto_delivery = $11,
 				warranty_label = $12,
 				risk_flags = $13,
-				source_url = $14,
-				verify_ref = $15,
+				is_anomaly = CASE WHEN $14 THEN TRUE ELSE is_anomaly END,
+				anomaly_reason = CASE WHEN $14 THEN $15 ELSE anomaly_reason END,
+				source_url = $16,
+				verify_ref = $17,
 				last_observed_at = NOW(),
-				last_changed_at = CASE WHEN $16 <> '' THEN NOW() ELSE last_changed_at END,
+				last_changed_at = CASE WHEN $18 <> '' THEN NOW() ELSE last_changed_at END,
 				is_active = TRUE
 			WHERE id = $1`,
 			existingID, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
 			in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+			quickAnomaly.IsAnomaly, quickAnomaly.Reason,
 			in.SourceURL, in.VerifyRef, eventType,
 		)
 		if err != nil {
@@ -308,28 +316,43 @@ func (s *Store) UpsertShopOffers(
 
 	// Only deactivate vanished items when the upstream actually returned a non-empty shop listing.
 	if itemsSeen > 0 {
+		var deactRows pgx.Rows
 		if len(seenKeys) > 0 {
-			if _, err := tx.Exec(ctx, `
+			deactRows, err = tx.Query(ctx, `
 				UPDATE offers SET is_active = FALSE
-				WHERE shop_token = $1 AND is_active = TRUE AND NOT (source_key = ANY($2))`,
+				WHERE shop_token = $1 AND is_active = TRUE AND NOT (source_key = ANY($2))
+				RETURNING product_slug`,
 				shop.Token, seenKeys,
-			); err != nil {
-				return outcome, err
-			}
+			)
 		} else {
-			if _, err := tx.Exec(ctx, `
+			deactRows, err = tx.Query(ctx, `
 				UPDATE offers SET is_active = FALSE
-				WHERE shop_token = $1 AND is_active = TRUE`,
+				WHERE shop_token = $1 AND is_active = TRUE
+				RETURNING product_slug`,
 				shop.Token,
-			); err != nil {
+			)
+		}
+		if err != nil {
+			return outcome, err
+		}
+		for deactRows.Next() {
+			var slug string
+			if err := deactRows.Scan(&slug); err != nil {
+				deactRows.Close()
 				return outcome, err
 			}
+			affected[slug] = struct{}{}
+			outcome.AnyChanged = true
+		}
+		deactRows.Close()
+		if err := deactRows.Err(); err != nil {
+			return outcome, err
 		}
 	}
 
-	if shopName == "" {
-		shopName = shop.Name
-	}
+	nextTier, nextCollectAt := scheduleNext(outcome.AnyInStock, outcome.AnyChanged)
+	outcome.NextTier = nextTier
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE shops SET
 			name = CASE WHEN $2 <> '' THEN $2 ELSE name END,
@@ -452,7 +475,7 @@ func (s *Store) ListProducts(ctx context.Context) ([]domain.ProductSummary, erro
 			COUNT(o.id) FILTER (WHERE o.is_active AND o.in_stock AND NOT o.is_anomaly) AS in_stock_count,
 			COUNT(o.id) FILTER (WHERE o.is_active AND o.is_anomaly) AS anomaly_count,
 			COUNT(DISTINCT o.shop_token) FILTER (WHERE o.is_active) AS shop_count,
-			MAX(COALESCE(o.last_verified_at, o.last_observed_at)) FILTER (WHERE o.is_active) AS latest_observed_at
+			MAX(GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at))) FILTER (WHERE o.is_active) AS latest_observed_at
 		FROM products p
 		LEFT JOIN offers o ON o.product_slug = p.slug
 		GROUP BY p.slug
@@ -515,12 +538,12 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		conds = append(conds, fmt.Sprintf("(o.title ILIKE $%d OR o.variant_name ILIKE $%d OR s.name ILIKE $%d)", len(args), len(args), len(args)))
 	}
 
-	orderBy := "o.in_stock DESC, o.is_anomaly ASC, o.price ASC, o.last_observed_at DESC"
+	orderBy := "o.in_stock DESC, o.is_anomaly ASC, (o.currency = 'CNY') DESC, o.price ASC, o.last_observed_at DESC"
 	switch f.Sort {
 	case "price_desc":
-		orderBy = "o.in_stock DESC, o.is_anomaly ASC, o.price DESC"
+		orderBy = "o.in_stock DESC, o.is_anomaly ASC, (o.currency = 'CNY') DESC, o.price DESC"
 	case "freshest":
-		orderBy = "COALESCE(o.last_verified_at, o.last_observed_at) DESC, o.price ASC"
+		orderBy = "GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at)) DESC, (o.currency = 'CNY') DESC, o.price ASC"
 	}
 
 	args = append(args, f.Limit)
@@ -597,7 +620,7 @@ func (s *Store) ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice f
 	if newPrice <= 0 {
 		newPrice = oldPrice
 	}
-	eventType := detectChangeEvent(oldPrice, newPrice, oldInStock, newInStock)
+	eventType := detectChangeEvent(oldPrice, newPrice, currency, currency, oldInStock, newInStock)
 	changed := eventType != ""
 
 	if _, err := tx.Exec(ctx, `
@@ -721,19 +744,19 @@ func scanOffer(row scanner) (domain.Offer, error) {
 	return of, nil
 }
 
-func detectChangeEvent(oldPrice, newPrice float64, oldInStock, newInStock bool) string {
+func detectChangeEvent(oldPrice, newPrice float64, oldCurrency, newCurrency string, oldInStock, newInStock bool) string {
 	const eps = 0.005
 	switch {
-	case newPrice+eps < oldPrice:
-		return "price_drop"
-	case newPrice-eps > oldPrice:
-		return "price_up"
 	case !oldInStock && newInStock:
 		return "restock"
 	case oldInStock && !newInStock:
 		return "out_of_stock"
+	case oldCurrency == newCurrency && newPrice+eps < oldPrice:
+		return "price_drop"
+	case oldCurrency == newCurrency && newPrice-eps > oldPrice:
+		return "price_up"
 	default:
-		if math.Abs(newPrice-oldPrice) > eps {
+		if oldCurrency != newCurrency || math.Abs(newPrice-oldPrice) > eps {
 			return "observed"
 		}
 		return ""

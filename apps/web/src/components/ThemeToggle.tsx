@@ -18,14 +18,20 @@ export function ThemeToggle() {
   const [mode, setMode] = useState<ThemeMode>("system");
 
   useEffect(() => {
-    const saved = localStorage.getItem("pricetape-theme");
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("pricetape-theme");
+    } catch {}
     const init: ThemeMode = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
     setMode(init);
     applyTheme(init);
 
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {
-      const cur = (localStorage.getItem("pricetape-theme") as ThemeMode) || "system";
+      let cur: ThemeMode = "system";
+      try {
+        cur = (localStorage.getItem("pricetape-theme") as ThemeMode) || "system";
+      } catch {}
       if (cur === "system") applyTheme("system");
     };
     mq.addEventListener("change", onChange);
@@ -34,7 +40,9 @@ export function ThemeToggle() {
 
   const choose = (next: ThemeMode) => {
     setMode(next);
-    localStorage.setItem("pricetape-theme", next);
+    try {
+      localStorage.setItem("pricetape-theme", next);
+    } catch {}
     applyTheme(next);
   };
 

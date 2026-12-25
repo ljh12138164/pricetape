@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ func (a *ACGFaka) Platform() string { return "acg-faka" }
 
 type acgCommodity struct {
 	ID              int       `json:"id"`
+	CategoryID      int       `json:"category_id"`
 	Name            string    `json:"name"`
 	Price           flexFloat `json:"price"`
 	UserPrice       flexFloat `json:"user_price"`
@@ -34,6 +36,14 @@ type acgCommodity struct {
 	} `json:"category"`
 }
 
+type acgCategoryResp struct {
+	Code int `json:"code"`
+	Data []struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+	} `json:"data"`
+}
+
 type acgCommodityResp struct {
 	Code int            `json:"code"`
 	Msg  string         `json:"msg"`
@@ -46,12 +56,27 @@ func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawI
 		return "", nil, err
 	}
 	origin := strings.TrimRight(u.Scheme+"://"+u.Host, "/")
+
+	categories := make(map[int]string)
+	var catResp acgCategoryResp
+	if err := a.client.GetJSON(ctx, origin+"/user/api/index/data", &catResp); err != nil {
+		if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+			return "", nil, err
+		}
+	} else if catResp.Code == 200 {
+		for _, c := range catResp.Data {
+			if name := strings.TrimSpace(c.Name); name != "" {
+				categories[c.ID] = name
+			}
+		}
+	}
+
 	var resp acgCommodityResp
 	if err := a.client.GetJSON(ctx, origin+"/user/api/index/commodity", &resp); err != nil {
-		return u.Hostname(), nil, err
+		return "", nil, err
 	}
 	if resp.Code != 200 {
-		return u.Hostname(), nil, fmt.Errorf("acg-faka API error: %s", resp.Msg)
+		return "", nil, fmt.Errorf("acg-faka API error: %s", resp.Msg)
 	}
 
 	items := make([]RawItem, 0, len(resp.Data))
@@ -59,29 +84,42 @@ func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawI
 		if c.ID <= 0 || c.Status != 1 || c.Hide == 1 || strings.TrimSpace(c.Name) == "" {
 			continue
 		}
-		items = append(items, acgToRawItem(origin, c))
+		items = append(items, acgToRawItem(origin, categories, c))
 	}
-	return u.Hostname(), items, nil
+	// Return empty shopName so curated seed display names in sources.yaml are preserved.
+	return "", items, nil
 }
 
 func (a *ACGFaka) VerifyItem(ctx context.Context, baseURL, verifyRef, sourceKey string) (*RawItem, error) {
+	u, err := a.client.ValidateURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
 	targetID, err := strconv.Atoi(strings.TrimSpace(verifyRef))
 	if err != nil || targetID <= 0 {
 		return nil, ErrItemNotFound
 	}
-	_, items, err := a.FetchShop(ctx, baseURL)
-	if err != nil {
+	origin := strings.TrimRight(u.Scheme+"://"+u.Host, "/")
+	var resp acgCommodityResp
+	if err := a.client.GetJSON(ctx, origin+"/user/api/index/commodity", &resp); err != nil {
 		return nil, err
 	}
-	for i := range items {
-		if items[i].VerifyRef == strconv.Itoa(targetID) || items[i].SourceKey == sourceKey {
-			return &items[i], nil
+	if resp.Code != 200 {
+		return nil, fmt.Errorf("acg-faka API error: %s", resp.Msg)
+	}
+	targetStr := strconv.Itoa(targetID)
+	for _, c := range resp.Data {
+		if c.ID == targetID && c.Status == 1 && c.Hide == 0 {
+			it := acgToRawItem(origin, nil, c)
+			if it.VerifyRef == targetStr || it.SourceKey == sourceKey {
+				return &it, nil
+			}
 		}
 	}
 	return nil, ErrItemNotFound
 }
 
-func acgToRawItem(origin string, c acgCommodity) RawItem {
+func acgToRawItem(origin string, categories map[int]string, c acgCommodity) RawItem {
 	price := float64(c.Price)
 	if price <= 0 {
 		price = float64(c.UserPrice)
@@ -89,6 +127,9 @@ func acgToRawItem(origin string, c acgCommodity) RawItem {
 	catName := ""
 	if c.Category != nil {
 		catName = strings.TrimSpace(c.Category.Name)
+	}
+	if catName == "" && categories != nil {
+		catName = categories[c.CategoryID]
 	}
 
 	var stockCount *int

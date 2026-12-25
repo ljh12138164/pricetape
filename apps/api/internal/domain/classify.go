@@ -147,22 +147,35 @@ type AnomalyMark struct {
 	Reason    string
 }
 
-// EvaluateAnomalies computes per-(product, delivery_type) CNY in-stock medians and flags
-// placeholder or extreme low-price offers (< ¥1 or < 40% of comparable median when n >= 3).
+// QuickAnomalyCheck flags offers that are unambiguously anomalous even before peer medians
+// are computed (price < 1.00 or placeholder/deposit keywords), avoiding any mid-sync leak window.
+func QuickAnomalyCheck(price float64, title, variant string) AnomalyMark {
+	if price < 1.0 {
+		return AnomalyMark{IsAnomaly: true, Reason: "标价低于 ¥1.00，疑似占位或拍差价"}
+	}
+	if hasPlaceholderKeyword(title, variant) {
+		return AnomalyMark{IsAnomaly: true, Reason: "标题含差价/定金/测试占位词"}
+	}
+	return AnomalyMark{IsAnomaly: false}
+}
+
+// EvaluateAnomalies computes per-(product, delivery_type, currency) in-stock medians and flags
+// placeholder or extreme low-price offers (< 1.00 or < 40% of comparable median when n >= 3).
 func EvaluateAnomalies(items []AnomalyCandidate) map[int64]AnomalyMark {
 	type groupKey struct {
 		product  string
 		delivery string
+		currency string
 	}
 	groups := make(map[groupKey][]float64)
 	for _, it := range items {
-		if it.Currency != "CNY" || !it.InStock || it.Price < 1.0 {
+		if !it.InStock || it.Price < 1.0 {
 			continue
 		}
 		if hasPlaceholderKeyword(it.Title, it.VariantName) {
 			continue
 		}
-		k := groupKey{product: it.ProductSlug, delivery: it.DeliveryType}
+		k := groupKey{product: it.ProductSlug, delivery: it.DeliveryType, currency: it.Currency}
 		groups[k] = append(groups[k], it.Price)
 	}
 
@@ -182,24 +195,22 @@ func EvaluateAnomalies(items []AnomalyCandidate) map[int64]AnomalyMark {
 
 	out := make(map[int64]AnomalyMark, len(items))
 	for _, it := range items {
-		if it.Price < 1.0 {
-			out[it.ID] = AnomalyMark{IsAnomaly: true, Reason: "标价低于 ¥1.00，疑似占位或拍差价"}
+		if q := QuickAnomalyCheck(it.Price, it.Title, it.VariantName); q.IsAnomaly {
+			out[it.ID] = q
 			continue
 		}
-		if hasPlaceholderKeyword(it.Title, it.VariantName) {
-			out[it.ID] = AnomalyMark{IsAnomaly: true, Reason: "标题含差价/定金/测试占位词"}
-			continue
-		}
-		if it.Currency == "CNY" {
-			k := groupKey{product: it.ProductSlug, delivery: it.DeliveryType}
-			if med, ok := medians[k]; ok && med > 0 && it.Price < med*0.40 {
-				pct := int(math.Round((1 - it.Price/med) * 100))
-				out[it.ID] = AnomalyMark{
-					IsAnomaly: true,
-					Reason:    fmt.Sprintf("低于同形态中位价（¥%.2f）约 %d%%，请重点核对", med, pct),
-				}
-				continue
+		k := groupKey{product: it.ProductSlug, delivery: it.DeliveryType, currency: it.Currency}
+		if med, ok := medians[k]; ok && med > 0 && it.Price < med*0.40 {
+			pct := int(math.Round((1 - it.Price/med) * 100))
+			sym := "¥"
+			if it.Currency == "USD" {
+				sym = "$"
 			}
+			out[it.ID] = AnomalyMark{
+				IsAnomaly: true,
+				Reason:    fmt.Sprintf("低于同形态中位价（%s%.2f）约 %d%%，请重点核对", sym, med, pct),
+			}
+			continue
 		}
 		out[it.ID] = AnomalyMark{IsAnomaly: false}
 	}

@@ -106,7 +106,7 @@ func TestVerifierSingleflightCooldownAndTimeout(t *testing.T) {
 		t.Fatalf("expected cooldown cache hit without upstream call, got %+v hits=%d", res2, hits.Load())
 	}
 
-	// 3. Timeout gracefully falls back to cached offer instead of erroring.
+	// 3. Timeout gracefully falls back to cached offer and triggers 60s failure cooldown.
 	st.mu.Lock()
 	st.offer.LastVerifiedAt = nil
 	st.mu.Unlock()
@@ -117,6 +117,11 @@ func TestVerifierSingleflightCooldownAndTimeout(t *testing.T) {
 	}
 	if res3.Verified || !res3.Cached {
 		t.Fatalf("expected graceful cached fallback on timeout, got %+v", res3)
+	}
+	hitsAfterFail := hits.Load()
+	res3b, err := v.VerifyOffer(context.Background(), 42)
+	if err != nil || res3b.Verified || hits.Load() != hitsAfterFail {
+		t.Fatalf("failed verify must enforce cooldown without hammering upstream: res=%+v hits=%d->%d", res3b, hitsAfterFail, hits.Load())
 	}
 
 	// 4. Non-verifiable source skips upstream immediately.

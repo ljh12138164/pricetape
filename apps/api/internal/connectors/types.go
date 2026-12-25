@@ -89,6 +89,8 @@ func NewSafeClient(timeout time.Duration) *SafeClient {
 		ExpectContinueTimeout: 1 * time.Second,
 		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			// When an explicit operator-configured proxy is active, dial the proxy host directly;
+			// target URL validation in ValidateURL still blocks non-HTTPS, non-443, localhost, and private IP literals.
 			if isConfiguredProxyAddr(addr) {
 				return dialer.DialContext(ctx, network, addr)
 			}
@@ -100,12 +102,22 @@ func NewSafeClient(timeout time.Duration) *SafeClient {
 			if err != nil {
 				return nil, err
 			}
+			// Reject the entire host if any resolved address is non-public (prevents DNS rebinding/split-horizon SSRF).
 			for _, ip := range ips {
 				if !isPublicIP(ip) {
 					return nil, fmt.Errorf("%w: resolved non-public IP %s for %s", ErrNonPublicURL, ip.String(), host)
 				}
 			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
+			// Try all resolved public IPs (IPv4-only hosts can fall back when AAAA precedes A).
+			var lastErr error
+			for _, ip := range ips {
+				conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				if dialErr == nil {
+					return conn, nil
+				}
+				lastErr = dialErr
+			}
+			return nil, lastErr
 		},
 	}
 	return &SafeClient{

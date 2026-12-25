@@ -62,17 +62,19 @@ func TestAPIEndpointsAndRateLimit(t *testing.T) {
 		t.Fatalf("unexpected parsed query: %+v", be.lastQuery)
 	}
 
-	// /api/v1/offers/{id}/verify rate limiting (limit=2/min)
+	// /api/v1/offers/{id}/verify rate limiting (limit=2/min) cannot be bypassed via spoofed X-Forwarded-For.
 	for i := 1; i <= 3; i++ {
 		rec = httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/offers/1/verify", nil)
-		req.RemoteAddr = "203.0.113.10:12345"
+		req.RemoteAddr = "127.0.0.1:54321"
+		req.Header.Set("X-Real-IP", "203.0.113.10")
+		req.Header.Set("X-Forwarded-For", "198.51.100."+string(rune('0'+i))+", 203.0.113.10")
 		h.ServeHTTP(rec, req)
 		if i <= 2 && rec.Code != http.StatusOK {
 			t.Fatalf("verify #%d status=%d, want 200", i, rec.Code)
 		}
 		if i == 3 && rec.Code != http.StatusTooManyRequests {
-			t.Fatalf("verify #3 status=%d, want 429", rec.Code)
+			t.Fatalf("verify #3 status=%d, want 429 (spoofed XFF bypassed limiter)", rec.Code)
 		}
 	}
 

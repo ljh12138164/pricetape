@@ -243,13 +243,17 @@ func (s *Server) handleAtom(w http.ResponseWriter, r *http.Request) {
 		if ev.EventType == "price_drop" {
 			tag = "降价"
 		}
-		stockText := "有货"
-		if ev.StockCount != nil {
-			stockText = fmt.Sprintf("库存 %d", *ev.StockCount)
+		stockText := "售罄"
+		if ev.InStock {
+			stockText = "有货"
+			if ev.StockCount != nil {
+				stockText = fmt.Sprintf("库存 %d", *ev.StockCount)
+			}
 		}
+		sym := currencySymbol(ev.Currency)
 		feed.Entries = append(feed.Entries, atomEntry{
 			ID:      fmt.Sprintf("%s/offers/%d#h-%d", s.publicSiteURL, ev.OfferID, ev.HistoryID),
-			Title:   fmt.Sprintf("[%s] %s · ¥%.2f (%s)", tag, ev.ProductName, ev.Price, ev.ShopName),
+			Title:   fmt.Sprintf("[%s] %s · %s%.2f (%s)", tag, ev.ProductName, sym, ev.Price, ev.ShopName),
 			Updated: ev.RecordedAt.UTC().Format(time.RFC3339),
 			Link:    atomLink{Href: ev.SourceURL},
 			Summary: fmt.Sprintf("%s | %s | %s %.2f | %s", ev.Title, ev.ShopName, ev.Currency, ev.Price, stockText),
@@ -302,13 +306,19 @@ func parseBoolDefault(raw string, def bool) bool {
 	}
 }
 
-func extractClientIP(r *http.Request) string {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		if first, _, ok := strings.Cut(xff, ","); ok {
-			return strings.TrimSpace(first)
-		}
-		return xff
+func currencySymbol(cur string) string {
+	switch strings.ToUpper(strings.TrimSpace(cur)) {
+	case "USD":
+		return "$"
+	case "CNY", "":
+		return "¥"
+	default:
+		return cur + " "
 	}
+}
+
+func extractClientIP(r *http.Request) string {
+	// Trust X-Real-IP set unconditionally by Nginx from $remote_addr; never trust spoofable leftmost X-Forwarded-For.
 	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
 		return xri
 	}
@@ -318,6 +328,8 @@ func extractClientIP(r *http.Request) string {
 	}
 	return r.RemoteAddr
 }
+
+const maxRateLimiterEntries = 2048
 
 type ipRateLimiter struct {
 	mu      sync.Mutex
@@ -344,23 +356,30 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	// Lazy prune to keep memory bounded on low-RAM ECS.
-	if len(l.entries) > 2048 {
+	if w, ok := l.entries[ip]; ok {
+		if now.After(w.reset) {
+			l.entries[ip] = rateWindow{count: 1, reset: now.Add(l.window)}
+			return true
+		}
+		if w.count >= l.limit {
+			return false
+		}
+		w.count++
+		l.entries[ip] = w
+		return true
+	}
+
+	if len(l.entries) >= maxRateLimiterEntries {
 		for k, v := range l.entries {
 			if now.After(v.reset) {
 				delete(l.entries, k)
 			}
 		}
+		if len(l.entries) >= maxRateLimiterEntries {
+			// Hard cap memory under spoofed-IP flood while failing closed.
+			return false
+		}
 	}
-	w, ok := l.entries[ip]
-	if !ok || now.After(w.reset) {
-		l.entries[ip] = rateWindow{count: 1, reset: now.Add(l.window)}
-		return true
-	}
-	if w.count >= l.limit {
-		return false
-	}
-	w.count++
-	l.entries[ip] = w
+	l.entries[ip] = rateWindow{count: 1, reset: now.Add(l.window)}
 	return true
 }

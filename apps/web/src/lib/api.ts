@@ -80,6 +80,7 @@ export async function fetchOffers(
     q?: string;
     sort?: string;
   },
+  signal?: AbortSignal,
 ): Promise<{ product_slug: string; count: number; offers: Offer[] }> {
   const sp = new URLSearchParams();
   if (params.delivery_type && params.delivery_type !== "all") sp.set("delivery_type", params.delivery_type);
@@ -91,6 +92,7 @@ export async function fetchOffers(
   const qs = sp.toString();
   const res = await fetch(`/api/v1/products/${encodeURIComponent(slug)}/offers${qs ? "?" + qs : ""}`, {
     headers: { Accept: "application/json" },
+    signal,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();

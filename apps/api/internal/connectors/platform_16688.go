@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -88,7 +89,11 @@ func (p *Platform16688) FetchShop(ctx context.Context, baseURL string) (string, 
 
 	categories := make(map[string]string)
 	var catResp resp16688Categories
-	if err := p.client.PostJSON(ctx, origin+"/shopApi/goodsCategory/list", map[string]any{"shop_no": canonicalShop}, &catResp); err == nil && catResp.Code == 1 {
+	if err := p.client.PostJSON(ctx, origin+"/shopApi/goodsCategory/list", map[string]any{"shop_no": canonicalShop}, &catResp); err != nil {
+		if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+			return shopName, nil, err
+		}
+	} else if catResp.Code == 1 {
 		for _, c := range catResp.Data {
 			categories[c.GoodsCategoryNo] = strings.TrimSpace(c.Name)
 		}

@@ -12,16 +12,19 @@ func TestNextTier(t *testing.T) {
 	stale := now.Add(-73 * time.Hour)
 	fresh := now.Add(-10 * time.Hour)
 
-	if got := NextTier(domain.TierHot, true, &stale, now); got != domain.TierHot {
+	if got := NextTier(domain.TierHot, true, false, &stale, now); got != domain.TierHot {
 		t.Errorf("in-stock hot shop should stay hot, got %q", got)
 	}
-	if got := NextTier(domain.TierHot, false, &stale, now); got != domain.TierCold {
+	if got := NextTier(domain.TierHot, false, true, &stale, now); got != domain.TierHot {
+		t.Errorf("hot shop that just sold out (anyChanged=true) must not immediately demote, got %q", got)
+	}
+	if got := NextTier(domain.TierHot, false, false, &stale, now); got != domain.TierCold {
 		t.Errorf("73h inactive out-of-stock shop should demote to cold, got %q", got)
 	}
-	if got := NextTier(domain.TierWarm, false, &fresh, now); got != domain.TierWarm {
+	if got := NextTier(domain.TierWarm, false, false, &fresh, now); got != domain.TierWarm {
 		t.Errorf("recent out-of-stock shop should stay warm, got %q", got)
 	}
-	if got := NextTier(domain.TierCold, true, &stale, now); got != domain.TierWarm {
+	if got := NextTier(domain.TierCold, true, true, &stale, now); got != domain.TierWarm {
 		t.Errorf("restocked cold shop should promote to warm, got %q", got)
 	}
 }
