@@ -589,7 +589,7 @@ func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
 			o.first_seen_at, o.last_observed_at, o.last_verified_at, o.last_changed_at
 		FROM offers o
 		JOIN shops s ON s.token = o.shop_token
-		WHERE o.id = $1`, id)
+		WHERE o.id = $1 AND o.is_active = TRUE`, id)
 	of, err := scanOffer(row)
 	if err == pgx.ErrNoRows {
 		return nil, nil
@@ -609,11 +609,11 @@ func (s *Store) ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice f
 
 	var oldPrice float64
 	var oldInStock bool
-	var currency, productSlug string
+	var currency, productSlug, title, variantName string
 	if err := tx.QueryRow(ctx, `
-		SELECT price::double precision, in_stock, currency, product_slug
-		FROM offers WHERE id = $1 FOR UPDATE`, offerID,
-	).Scan(&oldPrice, &oldInStock, &currency, &productSlug); err != nil {
+		SELECT price::double precision, in_stock, currency, product_slug, title, variant_name
+		FROM offers WHERE id = $1 AND is_active = TRUE FOR UPDATE`, offerID,
+	).Scan(&oldPrice, &oldInStock, &currency, &productSlug, &title, &variantName); err != nil {
 		return nil, false, err
 	}
 
@@ -622,17 +622,20 @@ func (s *Store) ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice f
 	}
 	eventType := detectChangeEvent(oldPrice, newPrice, currency, currency, oldInStock, newInStock)
 	changed := eventType != ""
+	quickAnomaly := domain.QuickAnomalyCheck(newPrice, title, variantName)
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE offers SET
 			price = $2,
 			stock_count = $3,
 			in_stock = $4,
+			is_anomaly = CASE WHEN $5 THEN TRUE ELSE is_anomaly END,
+			anomaly_reason = CASE WHEN $5 THEN $6 ELSE anomaly_reason END,
 			last_observed_at = NOW(),
 			last_verified_at = NOW(),
-			last_changed_at = CASE WHEN $5 <> '' THEN NOW() ELSE last_changed_at END
+			last_changed_at = CASE WHEN $7 <> '' THEN NOW() ELSE last_changed_at END
 		WHERE id = $1`,
-		offerID, newPrice, newStock, newInStock, eventType,
+		offerID, newPrice, newStock, newInStock, quickAnomaly.IsAnomaly, quickAnomaly.Reason, eventType,
 	); err != nil {
 		return nil, false, err
 	}

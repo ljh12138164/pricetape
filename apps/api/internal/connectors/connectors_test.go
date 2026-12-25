@@ -28,6 +28,14 @@ func TestSafeClientSSRFAndWAF(t *testing.T) {
 		}
 	}
 
+	// Default SafeClient must disable ambient proxy unless PRICETAPE_USE_ENV_PROXY is explicitly enabled.
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:7897")
+	t.Setenv("PRICETAPE_USE_ENV_PROXY", "")
+	strict := NewSafeClient(2 * time.Second)
+	if tr, ok := strict.httpClient.Transport.(*http.Transport); !ok || tr.Proxy != nil {
+		t.Errorf("expected SafeClient to keep Proxy=nil by default")
+	}
+
 	wafSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/403":

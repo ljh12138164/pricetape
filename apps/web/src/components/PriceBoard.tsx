@@ -40,6 +40,15 @@ const DEFAULT_PRODUCTS: ProductSummary[] = [
   { slug: "perplexity-pro", brand: "Perplexity", display_name: "Perplexity Pro", subtitle: "官方 $20/月 · Perplexity Pro 月付 / 年付兑换码与成品号", official_price_usd: 20, official_period: "month", official_url: "https://www.perplexity.ai/pro", sort_order: 60, lowest_price_cny: null, median_price_cny: null, offer_count: 0, in_stock_count: 0, anomaly_count: 0, shop_count: 0, latest_observed_at: null },
 ];
 
+const BRAND_TRACKS = [
+  { key: "OpenAI", label: "ChatGPT", slugs: ["chatgpt-plus", "chatgpt-pro"] },
+  { key: "Anthropic", label: "Claude", slugs: ["claude-pro", "claude-max"] },
+  { key: "Cursor", label: "Cursor", slugs: ["cursor-pro"] },
+  { key: "Google", label: "Gemini", slugs: ["gemini-pro"] },
+  { key: "xAI", label: "Grok", slugs: ["grok-premium"] },
+  { key: "Perplexity", label: "Perplexity", slugs: ["perplexity-pro"] },
+];
+
 const DELIVERY_OPTIONS = [
   { value: "all", label: "全部交付形态" },
   { value: "direct_recharge", label: "官方直充 / 代充" },
@@ -106,6 +115,22 @@ export function PriceBoard() {
     [products, activeSlug],
   );
 
+  const activeTrack = useMemo(
+    () => BRAND_TRACKS.find((t) => t.slugs.includes(activeSlug)) || BRAND_TRACKS[0],
+    [activeSlug],
+  );
+
+  const trackSummaries = useMemo(() => {
+    const bySlug = new Map(products.map((p) => [p.slug, p]));
+    return BRAND_TRACKS.map((track) => {
+      const items = track.slugs.map((s) => bySlug.get(s)).filter((x): x is ProductSummary => Boolean(x));
+      const lows = items.map((i) => i.lowest_price_cny).filter((v): v is number => v != null);
+      const lowest = lows.length > 0 ? Math.min(...lows) : null;
+      const inStock = items.reduce((acc, i) => acc + i.in_stock_count, 0);
+      return { track, items, lowest, inStock };
+    });
+  }, [products]);
+
   const loadProducts = useCallback(async () => {
     try {
       const data = await fetchProducts();
@@ -118,6 +143,15 @@ export function PriceBoard() {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  useEffect(() => {
+    if (!historyOffer) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setHistoryOffer(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyOffer]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -228,28 +262,31 @@ export function PriceBoard() {
         </div>
       </header>
 
-      <section className="product-grid" aria-label="AI 产品目录">
-        {products.map((p) => (
-          <button
-            key={p.slug}
-            type="button"
-            className={`product-tab ${p.slug === activeSlug ? "active" : ""}`}
-            onClick={() => setActiveSlug(p.slug)}
-          >
-            <div className="product-tab-head">
-              <span className="product-tab-name">{p.display_name}</span>
-              <span className="product-tab-brand">{p.brand}</span>
-            </div>
-            <div className="product-tab-price">
-              <span className="product-tab-low mono">
-                {p.lowest_price_cny != null ? formatPrice(p.lowest_price_cny, "CNY") : "暂无现货"}
-              </span>
-              <span className="product-tab-count mono">
-                {p.in_stock_count} 现货
-              </span>
-            </div>
-          </button>
-        ))}
+      <section className="product-grid" aria-label="6 大 AI 订阅分类">
+        {trackSummaries.map(({ track, lowest, inStock }) => {
+          const isCurrent = track.key === activeTrack.key;
+          return (
+            <button
+              key={track.key}
+              type="button"
+              className={`product-tab ${isCurrent ? "active" : ""}`}
+              onClick={() => {
+                if (!isCurrent) setActiveSlug(track.slugs[0]);
+              }}
+            >
+              <div className="product-tab-head">
+                <span className="product-tab-name">{track.label}</span>
+                <span className="product-tab-brand">{track.key}</span>
+              </div>
+              <div className="product-tab-price">
+                <span className="product-tab-low mono">
+                  {lowest != null ? formatPrice(lowest, "CNY") : "暂无现货"}
+                </span>
+                <span className="product-tab-count mono">{inStock} 现货</span>
+              </div>
+            </button>
+          );
+        })}
       </section>
 
       {activeProduct && (
@@ -257,6 +294,24 @@ export function PriceBoard() {
           <div className="benchmark-main">
             <div className="benchmark-title">
               {activeProduct.display_name}
+              {activeTrack.slugs.length > 1 && (
+                <span className="subtier-group" role="group" aria-label="订阅档位">
+                  {activeTrack.slugs.map((slug) => {
+                    const p = products.find((x) => x.slug === slug);
+                    if (!p) return null;
+                    return (
+                      <button
+                        key={slug}
+                        type="button"
+                        className={`subtier-pill ${slug === activeSlug ? "active" : ""}`}
+                        onClick={() => setActiveSlug(slug)}
+                      >
+                        {p.display_name.replace(/^(ChatGPT|Claude)\s+/i, "")}
+                      </button>
+                    );
+                  })}
+                </span>
+              )}
               <a
                 className="chip accent"
                 href={activeProduct.official_url}

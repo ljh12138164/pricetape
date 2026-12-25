@@ -16,8 +16,8 @@ Build a standalone, high-freshness AI subscription price-comparison site deploye
    - Seed `apps/api/config/sources.yaml` with live-verified, publicly accessible seed stores (no Cloudflare/WAF-blocked stores enabled by default).
 3. **Product & Delivery Classification + Anomaly Filtering**:
    - Decouple canonical product slug from delivery type (`direct_recharge`, `finished_account`, `semi_finished_account`, `team_seat`, `card_code`, `shared_pool`, `other`).
-   - Extract factual risk flags from listing titles/descriptions (`无售后`, `仅首登`, `共享`, `日抛`).
-   - Automatically mark offers with `price < 1.00` or `price < 40%` of same-product & same-delivery comparable in-stock median (when sample count >= 3) as `is_anomaly = true`, excluding them from primary lowest-price headlines and folding them by default in the UI.
+   - Extract factual risk flags (`无售后`, `无质保`, `仅首登`, `售出不退`, `共享`, `日抛`) and explicit short warranty labels from listing titles/descriptions/tags.
+   - Automatically mark offers with `price < 1.00`, placeholder/deposit title keywords (`补差价`, `定金`, `测试商品`, etc.), or `price < 40%` of same-product & same-delivery comparable in-stock median (when sample count >= 3) as `is_anomaly = true`, excluding them from primary lowest-price headlines and folding them by default in the UI.
 4. **Tiered Incremental Refresh (5–15 min)**:
    - Implement a background Go scheduler supporting 3 tiers: `hot` (5m), `warm` (15m), `cold` (2h).
    - Persist each shop independently in its own transaction (upsert current offers, append `offer_history` only on price or stock changes, keep previous offers intact on failure).

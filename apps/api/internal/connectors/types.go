@@ -78,9 +78,11 @@ type SafeClient struct {
 }
 
 func NewSafeClient(timeout time.Duration) *SafeClient {
+	useEnvProxy := strings.EqualFold(strings.TrimSpace(os.Getenv("PRICETAPE_USE_ENV_PROXY")), "true") ||
+		strings.TrimSpace(os.Getenv("PRICETAPE_USE_ENV_PROXY")) == "1"
+
 	dialer := &net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}
 	tr := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          16,
 		MaxIdleConnsPerHost:   4,
@@ -89,9 +91,8 @@ func NewSafeClient(timeout time.Duration) *SafeClient {
 		ExpectContinueTimeout: 1 * time.Second,
 		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			// When an explicit operator-configured proxy is active, dial the proxy host directly;
-			// target URL validation in ValidateURL still blocks non-HTTPS, non-443, localhost, and private IP literals.
-			if isConfiguredProxyAddr(addr) {
+			// Only permit dialing an explicit operator-configured proxy when PRICETAPE_USE_ENV_PROXY is enabled.
+			if useEnvProxy && isConfiguredProxyAddr(addr) {
 				return dialer.DialContext(ctx, network, addr)
 			}
 			host, port, err := net.SplitHostPort(addr)
@@ -119,6 +120,9 @@ func NewSafeClient(timeout time.Duration) *SafeClient {
 			}
 			return nil, lastErr
 		},
+	}
+	if useEnvProxy {
+		tr.Proxy = http.ProxyFromEnvironment
 	}
 	return &SafeClient{
 		httpClient: &http.Client{

@@ -22,6 +22,8 @@ type acgCommodity struct {
 	ID              int       `json:"id"`
 	CategoryID      int       `json:"category_id"`
 	Name            string    `json:"name"`
+	Description     string    `json:"description"`
+	Tags            []string  `json:"tags"`
 	Price           flexFloat `json:"price"`
 	UserPrice       flexFloat `json:"user_price"`
 	Status          int       `json:"status"`
@@ -155,12 +157,23 @@ func acgToRawItem(origin string, categories map[int]string, c acgCommodity) RawI
 		inStock = true
 	}
 
+	desc := strings.TrimSpace(c.Description)
+	if len(c.Tags) > 0 {
+		joined := strings.Join(c.Tags, " ")
+		if desc == "" {
+			desc = joined
+		} else {
+			desc = desc + " " + joined
+		}
+	}
+
 	idStr := strconv.Itoa(c.ID)
 	return RawItem{
 		SourceKey:    "acg:" + idStr,
 		VerifyRef:    idStr,
 		Title:        strings.TrimSpace(c.Name),
 		CategoryName: catName,
+		Description:  desc,
 		Price:        price,
 		Currency:     "CNY",
 		StockCount:   stockCount,
