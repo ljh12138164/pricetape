@@ -1,0 +1,12 @@
+{
+  "name": "@pricetape/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "go run ./cmd/pricetape serve",
+    "collect": "go run ./cmd/pricetape collect",
+    "check": "go vet ./...",
+    "test": "go test ./...",
+    "build": "go build -o bin/ ./cmd/pricetape"
+  }
+}

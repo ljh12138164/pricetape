@@ -1,0 +1,149 @@
+export interface ProductSummary {
+  slug: string;
+  brand: string;
+  display_name: string;
+  subtitle: string;
+  official_price_usd: number;
+  official_period: string;
+  official_url: string;
+  sort_order: number;
+  lowest_price_cny: number | null;
+  median_price_cny: number | null;
+  offer_count: number;
+  in_stock_count: number;
+  anomaly_count: number;
+  shop_count: number;
+  latest_observed_at: string | null;
+}
+
+export interface Offer {
+  id: number;
+  shop_token: string;
+  shop_name: string;
+  platform: string;
+  shop_tier: string;
+  shop_verifiable: boolean;
+  source_key: string;
+  product_slug: string;
+  delivery_type: string;
+  delivery_label: string;
+  title: string;
+  variant_name: string;
+  category_name: string;
+  price: number;
+  currency: string;
+  stock_count: number | null;
+  in_stock: boolean;
+  auto_delivery: boolean;
+  warranty_label: string;
+  risk_flags: string[];
+  is_anomaly: boolean;
+  anomaly_reason: string;
+  source_url: string;
+  first_seen_at: string;
+  last_observed_at: string;
+  last_verified_at: string | null;
+  last_changed_at: string;
+}
+
+export interface HistoryPoint {
+  price: number;
+  currency: string;
+  stock_count: number | null;
+  in_stock: boolean;
+  event_type: string;
+  recorded_at: string;
+}
+
+export interface VerifyResult {
+  verified: boolean;
+  cached: boolean;
+  changed: boolean;
+  latency_ms: number;
+  message: string;
+  offer: Offer;
+}
+
+export async function fetchProducts(): Promise<{ generated_at: string; products: ProductSummary[] }> {
+  const res = await fetch("/api/v1/products", { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function fetchOffers(
+  slug: string,
+  params: {
+    delivery_type?: string;
+    platform?: string;
+    in_stock?: boolean;
+    include_anomaly?: boolean;
+    q?: string;
+    sort?: string;
+  },
+): Promise<{ product_slug: string; count: number; offers: Offer[] }> {
+  const sp = new URLSearchParams();
+  if (params.delivery_type && params.delivery_type !== "all") sp.set("delivery_type", params.delivery_type);
+  if (params.platform && params.platform !== "all") sp.set("platform", params.platform);
+  if (params.in_stock) sp.set("in_stock", "true");
+  if (params.include_anomaly) sp.set("include_anomaly", "true");
+  if (params.q?.trim()) sp.set("q", params.q.trim());
+  if (params.sort) sp.set("sort", params.sort);
+  const qs = sp.toString();
+  const res = await fetch(`/api/v1/products/${encodeURIComponent(slug)}/offers${qs ? "?" + qs : ""}`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function fetchOfferHistory(id: number, days = 30): Promise<{ offer_id: number; history: HistoryPoint[] }> {
+  const res = await fetch(`/api/v1/offers/${id}/history?days=${days}`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function verifyOfferLive(id: number): Promise<VerifyResult> {
+  const res = await fetch(`/api/v1/offers/${id}/verify`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+  });
+  if (res.status === 429) {
+    throw new Error("核验过于频繁，请稍后再试");
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export function formatPrice(price: number | null | undefined, currency = "CNY"): string {
+  if (price == null || Number.isNaN(price)) return "—";
+  const sym = currency === "USD" ? "$" : "¥";
+  return `${sym}${price.toFixed(2)}`;
+}
+
+export function formatRelativeTime(iso: string | null | undefined): string {
+  if (!iso) return "待同步";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "待同步";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "刚刚";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} 小时前`;
+  return `${Math.floor(diffHr / 24)} 天前`;
+}
+
+export const PLATFORM_LABELS: Record<string, string> = {
+  "dujiao-next": "Dujiao-Next",
+  "acg-faka": "ACG-Faka",
+  "16688": "16688",
+  "merchant-json": "商家 Feed",
+};
+
+export const TIER_LABELS: Record<string, string> = {
+  hot: "5m 热更",
+  warm: "15m 同步",
+  cold: "2h 低频",
+};

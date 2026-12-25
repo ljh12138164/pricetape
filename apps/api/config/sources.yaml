@@ -1,0 +1,201 @@
+# PriceTape Plan-A compliant public sources & official benchmarks
+# All enabled seed shops verified as public, non-WAF JSON APIs on 2026-12-26.
+
+products:
+  - slug: chatgpt-plus
+    brand: OpenAI
+    display_name: ChatGPT Plus
+    subtitle: 官方 $20/月 · 代充、独享成品号、Team 席位与卡密
+    official_price_usd: 20.00
+    official_period: month
+    official_url: https://openai.com/chatgpt/pricing/
+    sort_order: 10
+  - slug: chatgpt-pro
+    brand: OpenAI
+    display_name: ChatGPT Pro
+    subtitle: 官方 $200/月 · 高阶 Pro 档位与直充
+    official_price_usd: 200.00
+    official_period: month
+    official_url: https://openai.com/chatgpt/pricing/
+    sort_order: 15
+  - slug: claude-pro
+    brand: Anthropic
+    display_name: Claude Pro
+    subtitle: 官方 $20/月 · Claude Pro 订阅、独享成品号与合租
+    official_price_usd: 20.00
+    official_period: month
+    official_url: https://claude.com/pricing
+    sort_order: 20
+  - slug: claude-max
+    brand: Anthropic
+    display_name: Claude Max
+    subtitle: 官方 $100/月起 · Claude Max 5x / 20x 订阅与号源
+    official_price_usd: 100.00
+    official_period: month
+    official_url: https://claude.com/pricing
+    sort_order: 25
+  - slug: cursor-pro
+    brand: Cursor
+    display_name: Cursor Pro
+    subtitle: 官方 $20/月 · Cursor Pro / Ultra 订阅与账号
+    official_price_usd: 20.00
+    official_period: month
+    official_url: https://cursor.com/pricing
+    sort_order: 30
+  - slug: gemini-pro
+    brand: Google
+    display_name: Google AI Pro (Gemini)
+    subtitle: 官方 $19.99/月 · Gemini AI Pro / Ultra 与家庭组
+    official_price_usd: 19.99
+    official_period: month
+    official_url: https://one.google.com/about/google-ai-plans/
+    sort_order: 40
+  - slug: grok-premium
+    brand: xAI
+    display_name: SuperGrok / X Premium
+    subtitle: 官方 $30/月 · SuperGrok 与 X Premium+ 订阅
+    official_price_usd: 30.00
+    official_period: month
+    official_url: https://x.ai/grok
+    sort_order: 50
+  - slug: perplexity-pro
+    brand: Perplexity
+    display_name: Perplexity Pro
+    subtitle: 官方 $20/月 · Perplexity Pro 月付 / 年付兑换码与成品号
+    official_price_usd: 20.00
+    official_period: month
+    official_url: https://www.perplexity.ai/pro
+    sort_order: 60
+
+sources:
+  # Dujiao-Next public REST API stores (support fast single-slug live verification)
+  - token: dujiao-guitai
+    name: 像素柜台
+    platform: dujiao-next
+    base_url: https://guitai.cc
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-kapay
+    name: 专业AI订阅服务
+    platform: dujiao-next
+    base_url: https://kapay.shop
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-burstpro
+    name: BurstPro 智选商城
+    platform: dujiao-next
+    base_url: https://burstpro-ai.online
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-aictk
+    name: 艾琳 AI 代充
+    platform: dujiao-next
+    base_url: https://shop.aictk.shop
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-knave
+    name: knave小铺
+    platform: dujiao-next
+    base_url: https://knave.asia
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-xujunjiong
+    name: 解郁杂货店
+    platform: dujiao-next
+    base_url: https://shop.xujunjiong.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-bugan
+    name: 布肝
+    platform: dujiao-next
+    base_url: https://www.bugan.cn
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-hardys2
+    name: AI会员小店2号店
+    platform: dujiao-next
+    base_url: https://mall2.hardysapi.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  # ACG-Faka public JSON API stores
+  - token: acg-ybkjs
+    name: 月饼科技社
+    platform: acg-faka
+    base_url: https://fk.ybkjs.top
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: acg-hardys
+    name: Hardys AI 会员店
+    platform: acg-faka
+    base_url: https://mall.hardysapi.com
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: acg-aliadafu
+    name: Aliada的小卖铺
+    platform: acg-faka
+    base_url: https://aliadafu.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-tehuio
+    name: 特惠购 tehuio
+    platform: acg-faka
+    base_url: https://tehuio.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-yufeng
+    name: 御风AI
+    platform: acg-faka
+    base_url: https://yufenggpt.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-liuneng
+    name: 刘能AI
+    platform: acg-faka
+    base_url: https://liunenglabs.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-gptcz
+    name: gptcz 订阅铺
+    platform: acg-faka
+    base_url: https://fk.gptcz.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shopcardai
+    name: shopcardai
+    platform: acg-faka
+    base_url: https://shopcardai.click
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-dimosky
+    name: dimosky
+    platform: acg-faka
+    base_url: https://dimosky.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  # 16688 public JSON POST API template (enable on China-mainland ECS where direct JSON is served without WAF)
+  - token: 16688-S151675
+    name: 平头哥AI源头直供
+    platform: "16688"
+    base_url: https://www.16688.com.cn/shop/S151675
+    tier: warm
+    verifiable: true
+    enabled: false

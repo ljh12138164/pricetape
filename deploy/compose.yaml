@@ -1,0 +1,27 @@
+# Production compose for Beijing ECS sharing rss-site-postgres-1 (PG18)
+services:
+  api:
+    image: ${PRICETAPE_API_IMAGE:-pricetape-api:latest}
+    container_name: pricetape-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HTTP_ADDR: 0.0.0.0:8091
+      SOURCES_CONFIG: /app/config/sources.yaml
+    ports:
+      - "127.0.0.1:18091:8091"
+    mem_limit: 96m
+    cpus: "0.50"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8091/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - shared_pg
+
+networks:
+  shared_pg:
+    external: true
+    name: rss-site_default

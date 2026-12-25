@@ -1,0 +1,51 @@
+---
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/inter/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/600.css";
+import "@fontsource/jetbrains-mono/700.css";
+import "../styles/global.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = "PriceTape · AI 订阅实时比价 — ChatGPT / Claude / Cursor / Gemini / Grok / Perplexity",
+  description = "实时聚合公开免反爬渠道的 ChatGPT Plus、Claude Pro/Max、Cursor、Gemini、Grok、Perplexity 订阅报价，支持 5 分钟分级刷新、异常低价过滤与点前即时核验库存。",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/atom+xml" title="PriceTape 降价与补货快讯" href="/atom.xml" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem("pricetape-theme");
+          const mode = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+          const resolved =
+            mode === "system"
+              ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : mode;
+          document.documentElement.setAttribute("data-theme", resolved);
+          document.documentElement.style.colorScheme = resolved;
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

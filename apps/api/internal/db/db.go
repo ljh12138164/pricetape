@@ -1,0 +1,741 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"pricetape/internal/config"
+	"pricetape/internal/domain"
+)
+
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func Open(ctx context.Context, dsn string) (*Store, error) {
+	pcfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
+	}
+	pcfg.MaxConns = 4
+	pcfg.MinConns = 0
+	pcfg.MaxConnLifetime = 30 * time.Minute
+	pcfg.MaxConnIdleTime = 5 * time.Minute
+	if pcfg.ConnConfig.RuntimeParams == nil {
+		pcfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	pcfg.ConnConfig.RuntimeParams["statement_timeout"] = "10000"
+
+	pool, err := pgxpool.NewWithConfig(ctx, pcfg)
+	if err != nil {
+		return nil, fmt.Errorf("connect postgres: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+func (s *Store) Close() {
+	if s.pool != nil {
+		s.pool.Close()
+	}
+}
+
+func (s *Store) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
+func (s *Store) Migrate(ctx context.Context, migrationsDir string) error {
+	entries, err := os.ReadDir(migrationsDir)
+	if err != nil {
+		return fmt.Errorf("read migrations dir %s: %w", migrationsDir, err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		sqlBytes, err := os.ReadFile(filepath.Join(migrationsDir, name))
+		if err != nil {
+			return fmt.Errorf("read migration %s: %w", name, err)
+		}
+		if _, err := s.pool.Exec(ctx, string(sqlBytes)); err != nil {
+			return fmt.Errorf("exec migration %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func (s *Store) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	for _, p := range cat.Products {
+		_, err := tx.Exec(ctx, `
+			INSERT INTO products (slug, brand, display_name, subtitle, official_price_usd, official_period, official_url, sort_order)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT (slug) DO UPDATE SET
+				brand = EXCLUDED.brand,
+				display_name = EXCLUDED.display_name,
+				subtitle = EXCLUDED.subtitle,
+				official_price_usd = EXCLUDED.official_price_usd,
+				official_period = EXCLUDED.official_period,
+				official_url = EXCLUDED.official_url,
+				sort_order = EXCLUDED.sort_order`,
+			p.Slug, p.Brand, p.DisplayName, p.Subtitle, p.OfficialPriceUSD, p.OfficialPeriod, p.OfficialURL, p.SortOrder,
+		)
+		if err != nil {
+			return fmt.Errorf("upsert product %s: %w", p.Slug, err)
+		}
+	}
+
+	for _, src := range cat.Sources {
+		tier := src.Tier
+		if tier == "" {
+			tier = domain.TierWarm
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO shops (token, name, platform, base_url, tier, verifiable, enabled, next_collect_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+			ON CONFLICT (token) DO UPDATE SET
+				name = CASE WHEN shops.name = '' THEN EXCLUDED.name ELSE shops.name END,
+				platform = EXCLUDED.platform,
+				base_url = EXCLUDED.base_url,
+				verifiable = EXCLUDED.verifiable,
+				enabled = EXCLUDED.enabled`,
+			src.Token, src.Name, src.Platform, src.BaseURL, tier, src.Verifiable, src.Enabled,
+		)
+		if err != nil {
+			return fmt.Errorf("upsert shop %s: %w", src.Token, err)
+		}
+	}
+
+	return tx.Commit(ctx)
+}
+
+func (s *Store) ListDueShops(ctx context.Context, all bool) ([]domain.Shop, error) {
+	query := `
+		SELECT token, name, platform, base_url, tier, verifiable, enabled,
+		       consecutive_fails, next_collect_at, last_collected_at, last_changed_at, last_error
+		FROM shops
+		WHERE enabled = TRUE`
+	if !all {
+		query += ` AND next_collect_at <= NOW()`
+	}
+	query += ` ORDER BY next_collect_at ASC`
+
+	rows, err := s.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.Shop
+	for rows.Next() {
+		var sh domain.Shop
+		if err := rows.Scan(
+			&sh.Token, &sh.Name, &sh.Platform, &sh.BaseURL, &sh.Tier, &sh.Verifiable, &sh.Enabled,
+			&sh.ConsecutiveFails, &sh.NextCollectAt, &sh.LastCollectedAt, &sh.LastChangedAt, &sh.LastError,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, sh)
+	}
+	return out, rows.Err()
+}
+
+type UpsertOfferInput struct {
+	SourceKey     string
+	VerifyRef     string
+	ProductSlug   string
+	DeliveryType  string
+	Title         string
+	VariantName   string
+	CategoryName  string
+	Price         float64
+	Currency      string
+	StockCount    *int
+	InStock       bool
+	AutoDelivery  bool
+	WarrantyLabel string
+	RiskFlags     []string
+	SourceURL     string
+}
+
+type ShopSyncOutcome struct {
+	OffersUpserted   int
+	AnyChanged       bool
+	AnyInStock       bool
+	AffectedProducts []string
+}
+
+func (s *Store) UpsertShopOffers(
+	ctx context.Context,
+	shop domain.Shop,
+	shopName string,
+	itemsSeen int,
+	inputs []UpsertOfferInput,
+	nextTier string,
+	nextCollectAt time.Time,
+	durationMs int,
+) (ShopSyncOutcome, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return ShopSyncOutcome{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	var outcome ShopSyncOutcome
+	affected := make(map[string]struct{})
+	seenKeys := make([]string, 0, len(inputs))
+
+	for _, in := range inputs {
+		seenKeys = append(seenKeys, in.SourceKey)
+		affected[in.ProductSlug] = struct{}{}
+		if in.InStock {
+			outcome.AnyInStock = true
+		}
+
+		var existingID int64
+		var oldPrice float64
+		var oldInStock bool
+		err := tx.QueryRow(ctx, `
+			SELECT id, price::double precision, in_stock
+			FROM offers
+			WHERE shop_token = $1 AND source_key = $2`,
+			shop.Token, in.SourceKey,
+		).Scan(&existingID, &oldPrice, &oldInStock)
+
+		riskFlags := in.RiskFlags
+		if riskFlags == nil {
+			riskFlags = []string{}
+		}
+
+		if err == pgx.ErrNoRows {
+			var newID int64
+			err = tx.QueryRow(ctx, `
+				INSERT INTO offers (
+					shop_token, source_key, product_slug, delivery_type, title, variant_name, category_name,
+					price, currency, stock_count, in_stock, auto_delivery, warranty_label, risk_flags,
+					source_url, verify_ref, first_seen_at, last_observed_at, last_changed_at, is_active
+				) VALUES (
+					$1, $2, $3, $4, $5, $6, $7,
+					$8, $9, $10, $11, $12, $13, $14,
+					$15, $16, NOW(), NOW(), NOW(), TRUE
+				) RETURNING id`,
+				shop.Token, in.SourceKey, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
+				in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+				in.SourceURL, in.VerifyRef,
+			).Scan(&newID)
+			if err != nil {
+				return outcome, fmt.Errorf("insert offer %s: %w", in.SourceKey, err)
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO offer_history (offer_id, price, currency, stock_count, in_stock, event_type)
+				VALUES ($1, $2, $3, $4, $5, 'initial')`,
+				newID, in.Price, in.Currency, in.StockCount, in.InStock,
+			); err != nil {
+				return outcome, err
+			}
+			outcome.OffersUpserted++
+			outcome.AnyChanged = true
+			continue
+		}
+		if err != nil {
+			return outcome, err
+		}
+
+		eventType := detectChangeEvent(oldPrice, in.Price, oldInStock, in.InStock)
+		if eventType != "" {
+			outcome.AnyChanged = true
+		}
+
+		_, err = tx.Exec(ctx, `
+			UPDATE offers SET
+				product_slug = $2,
+				delivery_type = $3,
+				title = $4,
+				variant_name = $5,
+				category_name = $6,
+				price = $7,
+				currency = $8,
+				stock_count = $9,
+				in_stock = $10,
+				auto_delivery = $11,
+				warranty_label = $12,
+				risk_flags = $13,
+				source_url = $14,
+				verify_ref = $15,
+				last_observed_at = NOW(),
+				last_changed_at = CASE WHEN $16 <> '' THEN NOW() ELSE last_changed_at END,
+				is_active = TRUE
+			WHERE id = $1`,
+			existingID, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
+			in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+			in.SourceURL, in.VerifyRef, eventType,
+		)
+		if err != nil {
+			return outcome, fmt.Errorf("update offer %d: %w", existingID, err)
+		}
+		if eventType != "" {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO offer_history (offer_id, price, currency, stock_count, in_stock, event_type)
+				VALUES ($1, $2, $3, $4, $5, $6)`,
+				existingID, in.Price, in.Currency, in.StockCount, in.InStock, eventType,
+			); err != nil {
+				return outcome, err
+			}
+		}
+		outcome.OffersUpserted++
+	}
+
+	// Only deactivate vanished items when the upstream actually returned a non-empty shop listing.
+	if itemsSeen > 0 {
+		if len(seenKeys) > 0 {
+			if _, err := tx.Exec(ctx, `
+				UPDATE offers SET is_active = FALSE
+				WHERE shop_token = $1 AND is_active = TRUE AND NOT (source_key = ANY($2))`,
+				shop.Token, seenKeys,
+			); err != nil {
+				return outcome, err
+			}
+		} else {
+			if _, err := tx.Exec(ctx, `
+				UPDATE offers SET is_active = FALSE
+				WHERE shop_token = $1 AND is_active = TRUE`,
+				shop.Token,
+			); err != nil {
+				return outcome, err
+			}
+		}
+	}
+
+	if shopName == "" {
+		shopName = shop.Name
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE shops SET
+			name = CASE WHEN $2 <> '' THEN $2 ELSE name END,
+			tier = $3,
+			consecutive_fails = 0,
+			last_error = '',
+			last_collected_at = NOW(),
+			last_changed_at = CASE WHEN $4 THEN NOW() ELSE COALESCE(last_changed_at, NOW()) END,
+			next_collect_at = $5
+		WHERE token = $1`,
+		shop.Token, shopName, nextTier, outcome.AnyChanged, nextCollectAt,
+	); err != nil {
+		return outcome, err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO collect_runs (shop_token, status, items_seen, offers_upserted, duration_ms)
+		VALUES ($1, 'ok', $2, $3, $4)`,
+		shop.Token, itemsSeen, outcome.OffersUpserted, durationMs,
+	); err != nil {
+		return outcome, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return outcome, err
+	}
+
+	for slug := range affected {
+		outcome.AffectedProducts = append(outcome.AffectedProducts, slug)
+	}
+	return outcome, nil
+}
+
+func (s *Store) RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if len(errMsg) > 500 {
+		errMsg = errMsg[:500]
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE shops SET
+			consecutive_fails = consecutive_fails + 1,
+			last_error = $2,
+			last_collected_at = NOW(),
+			next_collect_at = $3
+		WHERE token = $1`,
+		token, errMsg, nextCollectAt,
+	); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO collect_runs (shop_token, status, duration_ms, error_message)
+		VALUES ($1, 'error', $2, $3)`,
+		token, durationMs, errMsg,
+	); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) error {
+	if len(productSlugs) == 0 {
+		return nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, product_slug, delivery_type, title, variant_name, price::double precision, currency, in_stock
+		FROM offers
+		WHERE is_active = TRUE AND product_slug = ANY($1)`,
+		productSlugs,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var cands []domain.AnomalyCandidate
+	for rows.Next() {
+		var c domain.AnomalyCandidate
+		if err := rows.Scan(&c.ID, &c.ProductSlug, &c.DeliveryType, &c.Title, &c.VariantName, &c.Price, &c.Currency, &c.InStock); err != nil {
+			return err
+		}
+		cands = append(cands, c)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	marks := domain.EvaluateAnomalies(cands)
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	for id, m := range marks {
+		if _, err := tx.Exec(ctx, `
+			UPDATE offers SET is_anomaly = $2, anomaly_reason = $3
+			WHERE id = $1 AND (is_anomaly IS DISTINCT FROM $2 OR anomaly_reason IS DISTINCT FROM $3)`,
+			id, m.IsAnomaly, m.Reason,
+		); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) ListProducts(ctx context.Context) ([]domain.ProductSummary, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT
+			p.slug, p.brand, p.display_name, p.subtitle,
+			p.official_price_usd::double precision, p.official_period, p.official_url, p.sort_order,
+			MIN(CASE WHEN o.is_active AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY' THEN o.price::double precision END) AS lowest_cny,
+			PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY o.price::double precision)
+				FILTER (WHERE o.is_active AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY') AS median_cny,
+			COUNT(o.id) FILTER (WHERE o.is_active) AS offer_count,
+			COUNT(o.id) FILTER (WHERE o.is_active AND o.in_stock AND NOT o.is_anomaly) AS in_stock_count,
+			COUNT(o.id) FILTER (WHERE o.is_active AND o.is_anomaly) AS anomaly_count,
+			COUNT(DISTINCT o.shop_token) FILTER (WHERE o.is_active) AS shop_count,
+			MAX(COALESCE(o.last_verified_at, o.last_observed_at)) FILTER (WHERE o.is_active) AS latest_observed_at
+		FROM products p
+		LEFT JOIN offers o ON o.product_slug = p.slug
+		GROUP BY p.slug
+		ORDER BY p.sort_order ASC, p.slug ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.ProductSummary
+	for rows.Next() {
+		var ps domain.ProductSummary
+		if err := rows.Scan(
+			&ps.Slug, &ps.Brand, &ps.DisplayName, &ps.Subtitle,
+			&ps.OfficialPriceUSD, &ps.OfficialPeriod, &ps.OfficialURL, &ps.SortOrder,
+			&ps.LowestPriceCNY, &ps.MedianPriceCNY,
+			&ps.OfferCount, &ps.InStockCount, &ps.AnomalyCount, &ps.ShopCount, &ps.LatestObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, ps)
+	}
+	return out, rows.Err()
+}
+
+type OfferFilter struct {
+	ProductSlug    string
+	DeliveryType   string
+	Platform       string
+	InStockOnly    bool
+	IncludeAnomaly bool
+	Query          string
+	Sort           string // price_asc | price_desc | freshest
+	Limit          int
+}
+
+func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error) {
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 100
+	}
+	args := []any{f.ProductSlug}
+	conds := []string{"o.is_active = TRUE", "o.product_slug = $1"}
+
+	if f.DeliveryType != "" && f.DeliveryType != "all" {
+		args = append(args, f.DeliveryType)
+		conds = append(conds, fmt.Sprintf("o.delivery_type = $%d", len(args)))
+	}
+	if f.Platform != "" && f.Platform != "all" {
+		args = append(args, f.Platform)
+		conds = append(conds, fmt.Sprintf("s.platform = $%d", len(args)))
+	}
+	if f.InStockOnly {
+		conds = append(conds, "o.in_stock = TRUE")
+	}
+	if !f.IncludeAnomaly {
+		conds = append(conds, "o.is_anomaly = FALSE")
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		args = append(args, "%"+q+"%")
+		conds = append(conds, fmt.Sprintf("(o.title ILIKE $%d OR o.variant_name ILIKE $%d OR s.name ILIKE $%d)", len(args), len(args), len(args)))
+	}
+
+	orderBy := "o.in_stock DESC, o.is_anomaly ASC, o.price ASC, o.last_observed_at DESC"
+	switch f.Sort {
+	case "price_desc":
+		orderBy = "o.in_stock DESC, o.is_anomaly ASC, o.price DESC"
+	case "freshest":
+		orderBy = "COALESCE(o.last_verified_at, o.last_observed_at) DESC, o.price ASC"
+	}
+
+	args = append(args, f.Limit)
+	query := fmt.Sprintf(`
+		SELECT
+			o.id, o.shop_token, s.name, s.platform, s.tier, s.verifiable,
+			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name,
+			o.price::double precision, o.currency, o.stock_count, o.in_stock, o.auto_delivery,
+			o.warranty_label, o.risk_flags, o.is_anomaly, o.anomaly_reason,
+			o.source_url, o.verify_ref, s.base_url,
+			o.first_seen_at, o.last_observed_at, o.last_verified_at, o.last_changed_at
+		FROM offers o
+		JOIN shops s ON s.token = o.shop_token
+		WHERE %s
+		ORDER BY %s
+		LIMIT $%d`, strings.Join(conds, " AND "), orderBy, len(args))
+
+	rows, err := s.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.Offer
+	for rows.Next() {
+		of, err := scanOffer(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, of)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
+	row := s.pool.QueryRow(ctx, `
+		SELECT
+			o.id, o.shop_token, s.name, s.platform, s.tier, s.verifiable,
+			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name,
+			o.price::double precision, o.currency, o.stock_count, o.in_stock, o.auto_delivery,
+			o.warranty_label, o.risk_flags, o.is_anomaly, o.anomaly_reason,
+			o.source_url, o.verify_ref, s.base_url,
+			o.first_seen_at, o.last_observed_at, o.last_verified_at, o.last_changed_at
+		FROM offers o
+		JOIN shops s ON s.token = o.shop_token
+		WHERE o.id = $1`, id)
+	of, err := scanOffer(row)
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &of, nil
+}
+
+func (s *Store) ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice float64, newStock *int, newInStock bool) (*domain.Offer, bool, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback(ctx)
+
+	var oldPrice float64
+	var oldInStock bool
+	var currency, productSlug string
+	if err := tx.QueryRow(ctx, `
+		SELECT price::double precision, in_stock, currency, product_slug
+		FROM offers WHERE id = $1 FOR UPDATE`, offerID,
+	).Scan(&oldPrice, &oldInStock, &currency, &productSlug); err != nil {
+		return nil, false, err
+	}
+
+	if newPrice <= 0 {
+		newPrice = oldPrice
+	}
+	eventType := detectChangeEvent(oldPrice, newPrice, oldInStock, newInStock)
+	changed := eventType != ""
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE offers SET
+			price = $2,
+			stock_count = $3,
+			in_stock = $4,
+			last_observed_at = NOW(),
+			last_verified_at = NOW(),
+			last_changed_at = CASE WHEN $5 <> '' THEN NOW() ELSE last_changed_at END
+		WHERE id = $1`,
+		offerID, newPrice, newStock, newInStock, eventType,
+	); err != nil {
+		return nil, false, err
+	}
+
+	if changed {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO offer_history (offer_id, price, currency, stock_count, in_stock, event_type)
+			VALUES ($1, $2, $3, $4, $5, $6)`,
+			offerID, newPrice, currency, newStock, newInStock, eventType,
+		); err != nil {
+			return nil, false, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, err
+	}
+	if changed {
+		_ = s.RecomputeAnomalies(ctx, []string{productSlug})
+	}
+	updated, err := s.GetOffer(ctx, offerID)
+	return updated, changed, err
+}
+
+func (s *Store) GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error) {
+	if days <= 0 || days > 90 {
+		days = 30
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT price::double precision, currency, stock_count, in_stock, event_type, recorded_at
+		FROM offer_history
+		WHERE offer_id = $1 AND recorded_at >= NOW() - ($2 * INTERVAL '1 day')
+		ORDER BY recorded_at ASC
+		LIMIT 200`, offerID, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.HistoryPoint
+	for rows.Next() {
+		var h domain.HistoryPoint
+		if err := rows.Scan(&h.Price, &h.Currency, &h.StockCount, &h.InStock, &h.EventType, &h.RecordedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT
+			h.id, o.id, o.product_slug, p.display_name, s.name,
+			o.title, h.price::double precision, h.currency, h.in_stock, h.stock_count,
+			h.event_type, o.source_url, h.recorded_at
+		FROM offer_history h
+		JOIN offers o ON o.id = h.offer_id
+		JOIN products p ON p.slug = o.product_slug
+		JOIN shops s ON s.token = o.shop_token
+		WHERE h.event_type IN ('price_drop', 'restock')
+		  AND o.is_active = TRUE AND o.is_anomaly = FALSE
+		ORDER BY h.recorded_at DESC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.FeedEvent
+	for rows.Next() {
+		var e domain.FeedEvent
+		if err := rows.Scan(
+			&e.HistoryID, &e.OfferID, &e.ProductSlug, &e.ProductName, &e.ShopName,
+			&e.Title, &e.Price, &e.Currency, &e.InStock, &e.StockCount,
+			&e.EventType, &e.SourceURL, &e.RecordedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanOffer(row scanner) (domain.Offer, error) {
+	var of domain.Offer
+	err := row.Scan(
+		&of.ID, &of.ShopToken, &of.ShopName, &of.Platform, &of.ShopTier, &of.ShopVerifiable,
+		&of.SourceKey, &of.ProductSlug, &of.DeliveryType, &of.Title, &of.VariantName, &of.CategoryName,
+		&of.Price, &of.Currency, &of.StockCount, &of.InStock, &of.AutoDelivery,
+		&of.WarrantyLabel, &of.RiskFlags, &of.IsAnomaly, &of.AnomalyReason,
+		&of.SourceURL, &of.VerifyRef, &of.ShopBaseURL,
+		&of.FirstSeenAt, &of.LastObservedAt, &of.LastVerifiedAt, &of.LastChangedAt,
+	)
+	if err != nil {
+		return of, err
+	}
+	of.DeliveryLabel = domain.DeliveryLabel(of.DeliveryType)
+	if of.RiskFlags == nil {
+		of.RiskFlags = []string{}
+	}
+	return of, nil
+}
+
+func detectChangeEvent(oldPrice, newPrice float64, oldInStock, newInStock bool) string {
+	const eps = 0.005
+	switch {
+	case newPrice+eps < oldPrice:
+		return "price_drop"
+	case newPrice-eps > oldPrice:
+		return "price_up"
+	case !oldInStock && newInStock:
+		return "restock"
+	case oldInStock && !newInStock:
+		return "out_of_stock"
+	default:
+		if math.Abs(newPrice-oldPrice) > eps {
+			return "observed"
+		}
+		return ""
+	}
+}

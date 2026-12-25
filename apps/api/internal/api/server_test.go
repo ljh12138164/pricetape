@@ -1,0 +1,106 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"pricetape/internal/domain"
+)
+
+type stubBackend struct {
+	lastQuery OfferQuery
+}
+
+func (s *stubBackend) Ping(context.Context) error { return nil }
+func (s *stubBackend) ListProducts(context.Context) ([]domain.ProductSummary, error) {
+	low := 99.0
+	return []domain.ProductSummary{{Slug: "chatgpt-plus", DisplayName: "ChatGPT Plus", LowestPriceCNY: &low, InStockCount: 3}}, nil
+}
+func (s *stubBackend) ListProductOffers(_ context.Context, q OfferQuery) ([]domain.Offer, error) {
+	s.lastQuery = q
+	return []domain.Offer{{ID: 1, ProductSlug: q.ProductSlug, Price: 99, Currency: "CNY", InStock: true}}, nil
+}
+func (s *stubBackend) GetOfferHistory(context.Context, int64, int) ([]domain.HistoryPoint, error) {
+	return []domain.HistoryPoint{{Price: 99, Currency: "CNY", InStock: true, EventType: "initial", RecordedAt: time.Now()}}, nil
+}
+func (s *stubBackend) ListRecentFeedEvents(context.Context, int) ([]domain.FeedEvent, error) {
+	return []domain.FeedEvent{{
+		HistoryID: 7, OfferID: 1, ProductSlug: "chatgpt-plus", ProductName: "ChatGPT Plus",
+		ShopName: "测试铺", Title: "ChatGPT Plus 代充", Price: 99, Currency: "CNY",
+		InStock: true, EventType: "price_drop", SourceURL: "https://example.com/item/1", RecordedAt: time.Now(),
+	}}, nil
+}
+func (s *stubBackend) VerifyOffer(_ context.Context, id int64) (*domain.VerifyResult, error) {
+	return &domain.VerifyResult{Verified: true, Message: "ok", Offer: domain.Offer{ID: id, Price: 99}}, nil
+}
+
+func TestAPIEndpointsAndRateLimit(t *testing.T) {
+	be := &stubBackend{}
+	srv := NewServer(be, "https://price.ljhboard.cn", 2)
+	h := srv.Handler()
+
+	// /health
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/health status=%d", rec.Code)
+	}
+
+	// /api/v1/products/{slug}/offers query params
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/products/chatgpt-plus/offers?in_stock=true&include_anomaly=false&delivery_type=direct_recharge&sort=freshest", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("offers status=%d", rec.Code)
+	}
+	if !be.lastQuery.InStockOnly || be.lastQuery.IncludeAnomaly || be.lastQuery.DeliveryType != "direct_recharge" || be.lastQuery.Sort != "freshest" {
+		t.Fatalf("unexpected parsed query: %+v", be.lastQuery)
+	}
+
+	// /api/v1/offers/{id}/verify rate limiting (limit=2/min)
+	for i := 1; i <= 3; i++ {
+		rec = httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/offers/1/verify", nil)
+		req.RemoteAddr = "203.0.113.10:12345"
+		h.ServeHTTP(rec, req)
+		if i <= 2 && rec.Code != http.StatusOK {
+			t.Fatalf("verify #%d status=%d, want 200", i, rec.Code)
+		}
+		if i == 3 && rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("verify #3 status=%d, want 429", rec.Code)
+		}
+	}
+
+	// /atom.xml parses cleanly as Atom XML
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/atom.xml", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/atom+xml") {
+		t.Fatalf("atom status=%d ct=%s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	var parsed atomFeed
+	if err := xml.Unmarshal(rec.Body.Bytes(), &parsed); err != nil || len(parsed.Entries) != 1 {
+		t.Fatalf("invalid atom xml: err=%v entries=%d", err, len(parsed.Entries))
+	}
+
+	// /llms.txt
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://price.ljhboard.cn/api/v1/products") {
+		t.Fatalf("unexpected llms.txt: code=%d", rec.Code)
+	}
+
+	// /api/v1/products JSON check
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/products", nil))
+	var prodResp struct {
+		Products []domain.ProductSummary `json:"products"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &prodResp); err != nil || len(prodResp.Products) != 1 {
+		t.Fatalf("products JSON err=%v len=%d", err, len(prodResp.Products))
+	}
+}

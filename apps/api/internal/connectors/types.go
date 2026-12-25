@@ -1,0 +1,282 @@
+package connectors
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+const (
+	MaxResponseBytes = 5 * 1024 * 1024 // 5 MiB per response
+	DefaultUserAgent = "PriceTape-Collector/1.0 (+https://price.ljhboard.cn)"
+)
+
+var (
+	ErrWAFOrRateLimited = errors.New("upstream returned WAF challenge or rate limit")
+	ErrNonPublicURL     = errors.New("URL must be a public HTTPS endpoint on port 443")
+	ErrItemNotFound     = errors.New("item not found at upstream")
+)
+
+type RawItem struct {
+	SourceKey    string
+	VerifyRef    string
+	Title        string
+	VariantName  string
+	CategoryName string
+	Description  string
+	Price        float64
+	Currency     string
+	StockCount   *int
+	InStock      bool
+	AutoDelivery bool
+	SourceURL    string
+}
+
+type Connector interface {
+	Platform() string
+	FetchShop(ctx context.Context, baseURL string) (shopName string, items []RawItem, err error)
+	VerifyItem(ctx context.Context, baseURL, verifyRef, sourceKey string) (*RawItem, error)
+}
+
+type Registry struct {
+	byPlatform map[string]Connector
+}
+
+func NewRegistry(client *SafeClient) *Registry {
+	reg := &Registry{byPlatform: make(map[string]Connector)}
+	for _, c := range []Connector{
+		NewDujiaoNext(client),
+		NewACGFaka(client),
+		NewPlatform16688(client),
+		NewMerchantJSON(client),
+	} {
+		reg.byPlatform[c.Platform()] = c
+	}
+	return reg
+}
+
+func (r *Registry) Get(platform string) (Connector, bool) {
+	c, ok := r.byPlatform[platform]
+	return c, ok
+}
+
+// SafeClient performs outbound HTTPS requests with strict SSRF protection,
+// response-size bounds, and WAF/HTML challenge detection (never bypasses WAF).
+type SafeClient struct {
+	httpClient   *http.Client
+	allowAnyHost bool // test-only override for httptest loopback servers
+}
+
+func NewSafeClient(timeout time.Duration) *SafeClient {
+	dialer := &net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}
+	tr := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          16,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       60 * time.Second,
+		TLSHandshakeTimeout:   8 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if isConfiguredProxyAddr(addr) {
+				return dialer.DialContext(ctx, network, addr)
+			}
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+			if err != nil {
+				return nil, err
+			}
+			for _, ip := range ips {
+				if !isPublicIP(ip) {
+					return nil, fmt.Errorf("%w: resolved non-public IP %s for %s", ErrNonPublicURL, ip.String(), host)
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].String(), port))
+		},
+	}
+	return &SafeClient{
+		httpClient: &http.Client{
+			Timeout:   timeout,
+			Transport: tr,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}
+}
+
+// NewTestClient creates a SafeClient backed by a caller-provided http.Client for httptest fixtures.
+func NewTestClient(hc *http.Client) *SafeClient {
+	return &SafeClient{httpClient: hc, allowAnyHost: true}
+}
+
+func (c *SafeClient) ValidateURL(raw string) (*url.URL, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || strings.ContainsAny(raw, "\r\n\t#") {
+		return nil, ErrNonPublicURL
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil {
+		return nil, ErrNonPublicURL
+	}
+	if c.allowAnyHost {
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return nil, ErrNonPublicURL
+		}
+		return u, nil
+	}
+	if u.Scheme != "https" {
+		return nil, ErrNonPublicURL
+	}
+	if p := u.Port(); p != "" && p != "443" {
+		return nil, ErrNonPublicURL
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return nil, ErrNonPublicURL
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && !isPublicIP(ip) {
+		return nil, ErrNonPublicURL
+	}
+	return u, nil
+}
+
+func (c *SafeClient) GetJSON(ctx context.Context, rawURL string, dst any) error {
+	if _, err := c.ValidateURL(rawURL); err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept", "application/json")
+	return c.doJSON(req, dst)
+}
+
+func (c *SafeClient) PostJSON(ctx context.Context, rawURL string, payload any, dst any) error {
+	if _, err := c.ValidateURL(rawURL); err != nil {
+		return err
+	}
+	bodyBytes, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, rawURL, strings.NewReader(string(bodyBytes)))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/json")
+	return c.doJSON(req, dst)
+}
+
+func (c *SafeClient) doJSON(req *http.Request, dst any) error {
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return fmt.Errorf("%w: HTTP %d", ErrWAFOrRateLimited, resp.StatusCode)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(body)) > MaxResponseBytes {
+		return fmt.Errorf("response exceeds %d bytes", MaxResponseBytes)
+	}
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
+		return fmt.Errorf("empty response body")
+	}
+	// Detect HTML / WAF JS challenge pages immediately and abort without bypassing.
+	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	if strings.HasPrefix(trimmed, "<") || strings.Contains(ct, "text/html") {
+		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
+	}
+	if err := json.Unmarshal([]byte(trimmed), dst); err != nil {
+		return fmt.Errorf("decode JSON: %w", err)
+	}
+	return nil
+}
+
+func isConfiguredProxyAddr(addr string) bool {
+	for _, key := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+		raw := strings.TrimSpace(os.Getenv(key))
+		if raw == "" {
+			continue
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" {
+			continue
+		}
+		hostPort := u.Host
+		if u.Port() == "" {
+			if u.Scheme == "https" {
+				hostPort = net.JoinHostPort(u.Hostname(), "443")
+			} else {
+				hostPort = net.JoinHostPort(u.Hostname(), "80")
+			}
+		}
+		if strings.EqualFold(hostPort, addr) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPublicIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.IsValid() || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return false
+	}
+	// Reject RFC 6598 CGNAT (100.64.0.0/10) and RFC 2544 benchmarking (198.18.0.0/15)
+	if ip.Is4() {
+		b := ip.As4()
+		if b[0] == 100 && b[1] >= 64 && b[1] <= 127 {
+			return false
+		}
+		if b[0] == 198 && (b[1] == 18 || b[1] == 19) {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeCurrency(raw string) string {
+	c := strings.ToUpper(strings.TrimSpace(raw))
+	switch c {
+	case "", "RMB", "¥", "￥", "CNY":
+		return "CNY"
+	case "USD", "$":
+		return "USD"
+	default:
+		if len(c) == 3 {
+			return c
+		}
+		return "CNY"
+	}
+}

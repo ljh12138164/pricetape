@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Atomic deployment helper for PriceTape on Beijing ECS
+# Expects extracted release bundle containing: api-image.tar, dist/, price.ljhboard.cn.conf
+BUNDLE_DIR="${1:?usage: deploy-pricetape <release-bundle-dir>}"
+APP_DIR="/opt/stacks/pricetape"
+WEB_ROOT="/var/www/pricetape"
+NGINX_VHOST="/etc/nginx/conf.d/price.ljhboard.cn.conf"
+NGINX_LOCK="/run/lock/ljhboard-nginx.lock"
+
+test -d "$BUNDLE_DIR/dist"
+test -f "$BUNDLE_DIR/price.ljhboard.cn.conf"
+
+if [ -f "$BUNDLE_DIR/api-image.tar" ]; then
+  docker load -i "$BUNDLE_DIR/api-image.tar"
+fi
+
+# Atomic static release swap
+REL_DIR="$WEB_ROOT/releases/$(date -u +%Y%m%d%H%M%S)"
+mkdir -p "$REL_DIR"
+cp -a "$BUNDLE_DIR/dist/." "$REL_DIR/"
+ln -sfn "$REL_DIR" "$WEB_ROOT/current.tmp"
+mv -Tf "$WEB_ROOT/current.tmp" "$WEB_ROOT/current"
+
+# Keep last 3 releases
+ls -1dt "$WEB_ROOT"/releases/* 2>/dev/null | tail -n +4 | xargs -r rm -rf
+
+# Restart API container
+docker compose -f "$APP_DIR/compose.yaml" up -d api
+
+# Sync host Nginx under shared lock
+(
+  flock -w 30 9
+  cp "$BUNDLE_DIR/price.ljhboard.cn.conf" "$NGINX_VHOST"
+  nginx -t
+  systemctl reload nginx
+) 9>"$NGINX_LOCK"
+
+# Smoke check
+curl -fsS --max-time 5 "http://127.0.0.1:18091/health" >/dev/null
+echo "pricetape deployed successfully"
