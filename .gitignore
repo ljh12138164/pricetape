@@ -1,0 +1,12 @@
+node_modules/
+.turbo/
+.astro/
+dist/
+apps/api/bin/
+*.exe
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
