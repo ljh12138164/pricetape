@@ -30,6 +30,8 @@ var placeholderAnomalyKeywords = []string{
 
 var planPattern = regexp.MustCompile(`plus|pro(?:[^a-z]|$)|max|ultra|premium|(?:^|[^a-z])go(?:[^a-z]|$)|(?:5|10|20|25|50)[x×]|(?:100|200|500) *(?:美刀|刀|美元|美金|\$)`)
 
+var cursorFreePlan = regexp.MustCompile(`(?:^|cursor[\s_-]*)free\b`)
+
 var bundledFlowCredits = regexp.MustCompile(`[|｜(（+＋]\s*\d[\d,]*\s*flow\s*积分\s*([|｜)）]|$)`)
 
 // ClassifyProduct prefers an explicit SKU over the listing's other advertised plans.
@@ -44,7 +46,8 @@ func ClassifyProduct(title, variant, category string) string {
 	if containsAny(text, excludedKeywords...) {
 		return ""
 	}
-	plan := planPattern.FindString(variant)
+	variantPlan := planPattern.FindString(variant)
+	plan := variantPlan
 	if plan == "" {
 		if variant != "" && strings.Contains(title, "plus") && strings.Contains(title, "pro") {
 			return "" // Multi-plan listing with an unrelated or unspecified SKU
@@ -86,7 +89,8 @@ func ClassifyProduct(title, variant, category string) string {
 		}
 		return "gemini-pro"
 	case "cursor":
-		if containsAny(text, "x 订阅", "x订阅") {
+		if containsAny(text, "x 订阅", "x订阅", "换号器", "激活器") ||
+			cursorFreePlan.MatchString(variant) || (variantPlan == "" && cursorFreePlan.MatchString(title)) {
 			return ""
 		}
 		return "cursor-pro"
