@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -19,19 +20,19 @@ func NewACGFaka(client *SafeClient) *ACGFaka {
 func (a *ACGFaka) Platform() string { return "acg-faka" }
 
 type acgCommodity struct {
-	ID              int       `json:"id"`
-	CategoryID      int       `json:"category_id"`
-	Name            string    `json:"name"`
-	Description     string    `json:"description"`
-	Tags            []string  `json:"tags"`
-	Price           flexFloat `json:"price"`
-	UserPrice       flexFloat `json:"user_price"`
-	Status          int       `json:"status"`
-	Hide            int       `json:"hide"`
-	DeliveryWay     int       `json:"delivery_way"`
-	InventoryHidden int       `json:"inventory_hidden"`
-	Stock           *int      `json:"stock"`
-	StockState      *int      `json:"stock_state"`
+	ID              int          `json:"id"`
+	CategoryID      int          `json:"category_id"`
+	Name            string       `json:"name"`
+	Description     string       `json:"description"`
+	Tags            flexTags     `json:"tags"`
+	Price           flexFloat    `json:"price"`
+	UserPrice       flexFloat    `json:"user_price"`
+	Status          int          `json:"status"`
+	Hide            int          `json:"hide"`
+	DeliveryWay     int          `json:"delivery_way"`
+	InventoryHidden int          `json:"inventory_hidden"`
+	Stock           flexStock    `json:"stock"`
+	StockState      *int         `json:"stock_state"`
 	Category        *struct {
 		ID   int    `json:"id"`
 		Name string `json:"name"`
@@ -144,14 +145,18 @@ func acgToRawItem(origin string, categories map[int]string, c acgCommodity) RawI
 	case c.InventoryHidden == 1:
 		stockCount = nil
 		inStock = c.StockState == nil || *c.StockState > 0
-	case c.Stock != nil:
-		s := *c.Stock
-		if s < 0 {
-			stockCount = nil
-			inStock = true
+	case c.Stock.Known:
+		if c.Stock.Count != nil {
+			s := *c.Stock.Count
+			if s < 0 {
+				stockCount = nil
+				inStock = true
+			} else {
+				stockCount = &s
+				inStock = s > 0
+			}
 		} else {
-			stockCount = &s
-			inStock = s > 0
+			inStock = c.Stock.TextInStock
 		}
 	case c.StockState != nil && *c.StockState > 0:
 		inStock = true
@@ -181,4 +186,99 @@ func acgToRawItem(origin string, categories map[int]string, c acgCommodity) RawI
 		AutoDelivery: c.DeliveryWay == 0,
 		SourceURL:    fmt.Sprintf("%s/item/%s", origin, idStr),
 	}
+}
+
+// flexStock handles ACG-Faka forks returning stock as int (29), numeric string ("29"),
+// or human text ("充足", "有货", "库存充足", "缺货", "售罄", "无货").
+type flexStock struct {
+	Known       bool
+	Count       *int
+	TextInStock bool
+}
+
+func (fs *flexStock) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "" || s == "null" {
+		*fs = flexStock{}
+		return nil
+	}
+	if n, err := strconv.Atoi(s); err == nil {
+		*fs = flexStock{Known: true, Count: &n}
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(b, &str); err != nil {
+		*fs = flexStock{}
+		return nil
+	}
+	str = strings.TrimSpace(str)
+	if str == "" {
+		*fs = flexStock{}
+		return nil
+	}
+	if n, err := strconv.Atoi(str); err == nil {
+		*fs = flexStock{Known: true, Count: &n}
+		return nil
+	}
+	low := strings.ToLower(str)
+	if strings.Contains(low, "无货") || strings.Contains(low, "缺货") || strings.Contains(low, "售罄") || low == "out" || low == "0" {
+		z := 0
+		*fs = flexStock{Known: true, Count: &z, TextInStock: false}
+		return nil
+	}
+	if strings.Contains(low, "充足") || strings.Contains(low, "有货") || strings.Contains(low, "现货") || strings.Contains(low, "正常") || strings.Contains(low, "不限") || strings.Contains(low, "多") || strings.Contains(low, "少") {
+		*fs = flexStock{Known: true, TextInStock: true}
+		return nil
+	}
+	*fs = flexStock{}
+	return nil
+}
+
+// flexTags accepts JSON string ("a,b"), []string, or []object (extracting name/label/title).
+type flexTags []string
+
+func (ft *flexTags) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "" || s == "null" {
+		*ft = nil
+		return nil
+	}
+	var single string
+	if err := json.Unmarshal(b, &single); err == nil {
+		parts := strings.FieldsFunc(single, func(r rune) bool { return r == ',' || r == '，' || r == '|' })
+		out := make([]string, 0, len(parts))
+		for _, p := range parts {
+			if p = strings.TrimSpace(p); p != "" {
+				out = append(out, p)
+			}
+		}
+		*ft = out
+		return nil
+	}
+	var arr []json.RawMessage
+	if err := json.Unmarshal(b, &arr); err != nil {
+		*ft = nil
+		return nil
+	}
+	out := make([]string, 0, len(arr))
+	for _, elem := range arr {
+		var str string
+		if err := json.Unmarshal(elem, &str); err == nil {
+			if str = strings.TrimSpace(str); str != "" {
+				out = append(out, str)
+			}
+			continue
+		}
+		var obj map[string]any
+		if err := json.Unmarshal(elem, &obj); err == nil {
+			for _, key := range []string{"name", "label", "title", "text"} {
+				if v, ok := obj[key].(string); ok && strings.TrimSpace(v) != "" {
+					out = append(out, strings.TrimSpace(v))
+					break
+				}
+			}
+		}
+	}
+	*ft = out
+	return nil
 }

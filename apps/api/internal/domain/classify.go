@@ -8,7 +8,8 @@ import (
 )
 
 var excludedKeywords = []string{
-	"接码", "短信验证", "手机验证", "手机号验证", "过验", "辅助验证", "实名",
+	"接码", "短信验证", "手机验证", "手机号验证", "过验", "辅助验证", "实名", "kyc", "过人脸", "身份认证",
+	"点数充值", "点数包", "积分充值", "提链", "upi",
 	"netflix", "奈飞", "disney", "迪士尼", "spotify", "youtube", "hbo", "apple id", "美区id",
 	"虚拟卡", "wildcards", "wildcard", "代付卡", "邮箱号", "谷歌邮箱", "微软邮箱", "outlook", "gmail独享",
 	"api中转", "api额度", "中转key", "api key", "中转站", "逆向api",

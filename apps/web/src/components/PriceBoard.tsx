@@ -432,7 +432,7 @@ export function PriceBoard() {
                           </span>
                         )}
                         {offer.warranty_label && <span className="chip">{offer.warranty_label}</span>}
-                        {offer.risk_flags.map((flag) => (
+                        {(offer.risk_flags ?? []).map((flag) => (
                           <span key={flag} className="chip warn">
                             {flag}
                           </span>

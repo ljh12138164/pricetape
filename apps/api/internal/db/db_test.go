@@ -1,9 +1,15 @@
 package db
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"pricetape/internal/config"
+	"pricetape/internal/domain"
 )
 
 func TestDetectChangeEvent(t *testing.T) {
@@ -42,5 +48,60 @@ func TestInitialMigrationHasRequiredTables(t *testing.T) {
 		if !strings.Contains(sqlText, "CREATE TABLE IF NOT EXISTS "+table) {
 			t.Errorf("001_init.sql missing table %q", table)
 		}
+	}
+}
+
+func TestMemStoreEndToEndFlow(t *testing.T) {
+	ctx := context.Background()
+	repo, err := Open(ctx, "memory")
+	if err != nil {
+		t.Fatalf("Open(memory) err: %v", err)
+	}
+	defer repo.Close()
+
+	cat := config.CatalogFile{
+		Products: []config.ProductSeed{{Slug: "chatgpt-plus", Brand: "OpenAI", DisplayName: "ChatGPT Plus", OfficialPriceUSD: 20, OfficialPeriod: "month", SortOrder: 10}},
+		Sources:  []config.SourceSeed{{Token: "shop-a", Name: "测试铺", Platform: "dujiao-next", BaseURL: "https://example.com", Tier: domain.TierHot, Verifiable: true, Enabled: true}},
+	}
+	if err := repo.SyncCatalog(ctx, cat); err != nil {
+		t.Fatalf("SyncCatalog err: %v", err)
+	}
+	due, err := repo.ListDueShops(ctx, false)
+	if err != nil || len(due) != 1 {
+		t.Fatalf("ListDueShops got %d err=%v", len(due), err)
+	}
+	stock := 5
+	out, err := repo.UpsertShopOffers(ctx, due[0], "", 1, []UpsertOfferInput{{
+		SourceKey: "k1", VerifyRef: "gpt-plus", ProductSlug: "chatgpt-plus",
+		DeliveryType: domain.DeliveryDirectRecharge, Title: "ChatGPT Plus 代充",
+		Price: 120, Currency: "CNY", StockCount: &stock, InStock: true, SourceURL: "https://example.com/products/gpt-plus",
+	}}, func(anyInStock, anyChanged bool) (string, time.Time) {
+		return domain.TierHot, time.Now().Add(5 * time.Minute)
+	}, 10)
+	if err != nil || out.OffersUpserted != 1 {
+		t.Fatalf("UpsertShopOffers got %+v err=%v", out, err)
+	}
+
+	offers, err := repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "chatgpt-plus", InStockOnly: true})
+	if err != nil || len(offers) != 1 || offers[0].Price != 120 {
+		t.Fatalf("ListProductOffers got %+v err=%v", offers, err)
+	}
+	if rawJSON, err := json.Marshal(offers[0]); err != nil || strings.Contains(string(rawJSON), `"risk_flags":null`) {
+		t.Fatalf("risk_flags must marshal as [], got: %s (err=%v)", string(rawJSON), err)
+	}
+
+	newStock := 3
+	updated, changed, err := repo.ApplyVerifiedItem(ctx, offers[0].ID, 110, &newStock, true)
+	if err != nil || !changed || updated.Price != 110 || *updated.StockCount != 3 {
+		t.Fatalf("ApplyVerifiedItem got %+v changed=%v err=%v", updated, changed, err)
+	}
+
+	hist, err := repo.GetOfferHistory(ctx, offers[0].ID, 30)
+	if err != nil || len(hist) != 2 || hist[1].EventType != "price_drop" {
+		t.Fatalf("GetOfferHistory got %+v err=%v", hist, err)
+	}
+	events, err := repo.ListRecentFeedEvents(ctx, 10)
+	if err != nil || len(events) != 1 || events[0].EventType != "price_drop" {
+		t.Fatalf("ListRecentFeedEvents got %+v err=%v", events, err)
 	}
 }

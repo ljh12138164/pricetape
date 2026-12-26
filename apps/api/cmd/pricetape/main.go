@@ -21,7 +21,7 @@ import (
 )
 
 type appBackend struct {
-	store    *db.Store
+	store    db.Repository
 	verifier *verify.Verifier
 }
 

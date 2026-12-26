@@ -17,11 +17,39 @@ import (
 	"pricetape/internal/domain"
 )
 
+type Repository interface {
+	Close()
+	Ping(ctx context.Context) error
+	Migrate(ctx context.Context, migrationsDir string) error
+	SyncCatalog(ctx context.Context, cat config.CatalogFile) error
+	ListDueShops(ctx context.Context, all bool) ([]domain.Shop, error)
+	UpsertShopOffers(
+		ctx context.Context,
+		shop domain.Shop,
+		shopName string,
+		itemsSeen int,
+		inputs []UpsertOfferInput,
+		scheduleNext func(anyInStock, anyChanged bool) (tier string, nextCollectAt time.Time),
+		durationMs int,
+	) (ShopSyncOutcome, error)
+	RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) error
+	RecomputeAnomalies(ctx context.Context, productSlugs []string) error
+	ListProducts(ctx context.Context) ([]domain.ProductSummary, error)
+	ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error)
+	GetOffer(ctx context.Context, id int64) (*domain.Offer, error)
+	ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice float64, newStock *int, newInStock bool) (*domain.Offer, bool, error)
+	GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error)
+	ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error)
+}
+
 type Store struct {
 	pool *pgxpool.Pool
 }
 
-func Open(ctx context.Context, dsn string) (*Store, error) {
+func Open(ctx context.Context, dsn string) (Repository, error) {
+	if strings.EqualFold(strings.TrimSpace(dsn), "memory") {
+		return NewMemStore(), nil
+	}
 	pcfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)

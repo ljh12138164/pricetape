@@ -25,13 +25,13 @@ type Options struct {
 }
 
 type Scheduler struct {
-	store    *db.Store
+	store    db.Repository
 	registry *connectors.Registry
 	opts     Options
 	logger   *slog.Logger
 }
 
-func New(store *db.Store, registry *connectors.Registry, opts Options, logger *slog.Logger) *Scheduler {
+func New(store db.Repository, registry *connectors.Registry, opts Options, logger *slog.Logger) *Scheduler {
 	if opts.TickInterval <= 0 {
 		opts.TickInterval = 30 * time.Second
 	}

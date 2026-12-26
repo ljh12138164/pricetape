@@ -23,6 +23,9 @@ func TestClassifyProduct(t *testing.T) {
 		{"全新未用 Gmail独享邮箱号", "", "", ""},
 		{"ChatGPT Go 1 个月会员｜官网直充 埃及", "", "", ""},
 		{"ChatGPT 普通白号 空号", "", "", ""},
+		{"Codex 750 点数充值｜菲律宾", "", "OpenAI", ""},
+		{"GPT UPI提链 · UPI提链卡密200次CDK", "", "ChatGPT", ""},
+		{"Claude KYC 身份认证服务", "", "Claude", ""},
 	}
 	for _, tc := range cases {
 		got := ClassifyProduct(tc.title, tc.variant, tc.cat)

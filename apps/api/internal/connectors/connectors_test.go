@@ -99,9 +99,15 @@ func TestDujiaoNextFetchAndVerify(t *testing.T) {
 func TestACGFakaFetchAndVerify(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/user/api/index/data" {
+			_, _ = w.Write([]byte(`{"code":200,"data":[{"id":4,"name":"Claude"}]}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"code":200,"msg":"success","data":[
-			{"id":13,"name":"Claude Pro-三人车","price":50,"status":1,"hide":0,"delivery_way":0,"inventory_hidden":0,"stock":29,"stock_state":3,"category":{"id":4,"name":"Claude"}},
-			{"id":14,"name":"隐藏商品","price":10,"status":1,"hide":1,"delivery_way":0,"stock":5,"stock_state":1}
+			{"id":13,"category_id":4,"name":"Claude Pro-三人车","price":50,"status":1,"hide":0,"delivery_way":0,"inventory_hidden":0,"stock":29,"stock_state":3,"tags":["自动发货"]},
+			{"id":14,"name":"隐藏商品","price":10,"status":1,"hide":1,"delivery_way":0,"stock":5,"stock_state":1},
+			{"id":15,"name":"ChatGPT Plus 代充","price":"118.00","status":1,"hide":0,"delivery_way":0,"stock":"充足","tags":"30天质保,直充"},
+			{"id":16,"name":"Cursor Pro 成品号","price":"75","status":1,"hide":0,"delivery_way":0,"stock":"无货","tags":[{"name":"仅首登"}]}
 		]}`))
 	}))
 	defer srv.Close()
@@ -111,8 +117,14 @@ func TestACGFakaFetchAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchShop error: %v", err)
 	}
-	if len(items) != 1 || items[0].SourceKey != "acg:13" || !items[0].InStock || *items[0].StockCount != 29 {
-		t.Fatalf("unexpected items: %+v", items)
+	if len(items) != 3 || items[0].SourceKey != "acg:13" || !items[0].InStock || *items[0].StockCount != 29 || items[0].CategoryName != "Claude" {
+		t.Fatalf("unexpected item[0]: %+v", items)
+	}
+	if !items[1].InStock || items[1].StockCount != nil || items[1].Description != "30天质保 直充" {
+		t.Fatalf("unexpected polymorphic string stock/tags item[1]: %+v", items[1])
+	}
+	if items[2].InStock || items[2].Description != "仅首登" {
+		t.Fatalf("unexpected object tags / out-of-stock item[2]: %+v", items[2])
 	}
 
 	v, err := c.VerifyItem(context.Background(), srv.URL, "13", "acg:13")
