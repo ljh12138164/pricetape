@@ -417,7 +417,7 @@ func (m *MemStore) ListProducts(_ context.Context) ([]domain.ProductSummary, err
 }
 
 func (m *MemStore) ListProductOffers(_ context.Context, f OfferFilter) ([]domain.Offer, error) {
-	if f.Limit <= 0 || f.Limit > 200 {
+	if f.Limit <= 0 || f.Limit > 1000 {
 		f.Limit = 100
 	}
 	q := strings.ToLower(strings.TrimSpace(f.Query))

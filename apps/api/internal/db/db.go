@@ -669,7 +669,7 @@ type OfferFilter struct {
 }
 
 func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error) {
-	if f.Limit <= 0 || f.Limit > 200 {
+	if f.Limit <= 0 || f.Limit > 1000 {
 		f.Limit = 100
 	}
 	args := []any{f.ProductSlug}

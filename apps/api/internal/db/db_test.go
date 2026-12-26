@@ -137,6 +137,10 @@ func TestOfferCursorReadsBeyond200(t *testing.T) {
 			cursor = offer.ID
 		}
 	}
+	zero := int64(0)
+	if all, err := repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "chatgpt-pro", InStockOnly: true, Limit: 500, AfterID: &zero}); err != nil || len(all) != 202 {
+		t.Fatalf("limit=500 got %d offers, want 202: %v", len(all), err)
+	}
 }
 
 func TestReclassificationRefreshesBothPriceGroups(t *testing.T) {
