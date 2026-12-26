@@ -48,9 +48,6 @@ func (w *WooCommerce) FetchShop(ctx context.Context, baseURL string) (string, []
 		endpoint := fmt.Sprintf("%s/wp-json/wc/store/v1/products?per_page=100&page=%d", origin, page)
 		var batch []wooProduct
 		if err := w.client.GetJSON(ctx, endpoint, &batch); err != nil {
-			if page > 1 {
-				break
-			}
 			return "", nil, err
 		}
 		if len(batch) == 0 {

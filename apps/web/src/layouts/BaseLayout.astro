@@ -11,12 +11,27 @@ import "../styles/global.css";
 interface Props {
   title?: string;
   description?: string;
+  canonicalPath?: string;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  noindex?: boolean;
 }
 
 const {
-  title = "PriceTape · AI 订阅比价（ChatGPT / Claude / Cursor / Gemini / Grok / Perplexity）",
-  description = "对比第三方店铺的 ChatGPT Plus、Claude、Cursor、Gemini、Grok、Perplexity 订阅价格，区分直充、成品号与拼车，下单前可实时查库存。",
+  title = "PriceTape · AI 订阅比价 — ChatGPT / Claude / Cursor / Gemini",
+  description = "实时对比第三方店铺的 ChatGPT Plus、Claude、Cursor、Gemini、Grok、Perplexity 订阅价格，按直充、成品号与拼车分类筛选，下单前可即时查库存。",
+  canonicalPath = "/",
+  jsonLd,
+  noindex = false,
 } = Astro.props;
+
+const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+const normalizedPath = canonicalPath === "/" ? "/" : `/${canonicalPath.replace(/^\/+|\/+$/g, "")}/`;
+const canonicalUrl = `${siteOrigin}${normalizedPath}`;
+const ogImageUrl = `${siteOrigin}/og/og-zh.png`;
+
+const googleVerify = (import.meta.env.GOOGLE_SITE_VERIFICATION as string | undefined)?.trim() || "";
+const bingVerify = (import.meta.env.BING_SITE_VERIFICATION as string | undefined)?.trim() || "";
+const baiduVerify = (import.meta.env.BAIDU_SITE_VERIFICATION as string | undefined)?.trim() || "";
 ---
 
 <!doctype html>
@@ -26,8 +41,39 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/atom+xml" title="PriceTape 降价与补货快讯" href="/atom.xml" />
+    {noindex ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
+    {googleVerify && <meta name="google-site-verification" content={googleVerify} />}
+    {bingVerify && <meta name="msvalidate.01" content={bingVerify} />}
+    {baiduVerify && <meta name="baidu-site-verification" content={baiduVerify} />}
+    {!noindex && (
+      <>
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="PriceTape" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta property="og:locale" content="zh_CN" />
+        <meta property="og:image" content={ogImageUrl} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="PriceTape — AI 订阅实时比价工作台" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={ogImageUrl} />
+      </>
+    )}
+    {jsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />
+    )}
     <script is:inline>
       (() => {
         try {

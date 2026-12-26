@@ -4,11 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"pricetape/internal/config"
 )
 
 func TestSafeClientSSRFAndWAF(t *testing.T) {
@@ -17,6 +22,8 @@ func TestSafeClientSSRFAndWAF(t *testing.T) {
 		"http://example.com",
 		"https://localhost/api",
 		"https://127.0.0.1/api",
+		"https://127.0.0.1./api",
+		"https://shop.internal./api",
 		"https://10.0.0.1/api",
 		"https://192.168.1.10/api",
 		"https://example.com:8443/api",
@@ -34,6 +41,10 @@ func TestSafeClientSSRFAndWAF(t *testing.T) {
 	strict := NewSafeClient(2 * time.Second)
 	if tr, ok := strict.httpClient.Transport.(*http.Transport); !ok || tr.Proxy != nil {
 		t.Errorf("expected SafeClient to keep Proxy=nil by default")
+	}
+	t.Setenv("PRICETAPE_USE_ENV_PROXY", "true")
+	if tr := NewDirectClient(time.Second).httpClient.Transport.(*http.Transport); tr.Proxy != nil {
+		t.Error("discovery must validate DNS directly even when a proxy is configured")
 	}
 
 	wafSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +65,87 @@ func TestSafeClientSSRFAndWAF(t *testing.T) {
 	}
 	if err := tc.GetJSON(context.Background(), wafSrv.URL+"/html", &out); !errors.Is(err, ErrWAFOrRateLimited) {
 		t.Errorf("html challenge error = %v, want ErrWAFOrRateLimited", err)
+	}
+	if _, err := tc.GetMarkdown(context.Background(), wafSrv.URL+"/html"); !errors.Is(err, ErrWAFOrRateLimited) {
+		t.Errorf("markdown challenge error = %v, want ErrWAFOrRateLimited", err)
+	}
+}
+
+func TestDujiaoSpecLabelPreservesPlanAndTerm(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"term":"月卡","plan":"Pro"}`:           "Pro / 月卡",
+		`{"term":{"zh-CN":"月卡"},"plan":"Pro"}`: "Pro / 月卡",
+		`{"zh-CN":"月卡","en-US":"monthly"}`:     "月卡",
+		`"Plus"`:                               "Plus",
+	} {
+		if got := dujiaoSpecLabel(json.RawMessage(raw)); got != want {
+			t.Errorf("spec %s: got %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestDiscoveryStopsOnUnexpectedHTMLAtOptionalEndpoint(t *testing.T) {
+	for _, platform := range []string{"acg-faka", "dujiao-next"} {
+		t.Run(platform, func(t *testing.T) {
+			calls := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				w.Header().Set("Content-Type", "text/html")
+				w.WriteHeader(http.StatusUnauthorized)
+				w.Write([]byte("<html>Check your browser</html>"))
+			}))
+			defer srv.Close()
+			conn, _ := NewRegistry(NewTestClient(srv.Client())).Get(platform)
+			_, _, err := conn.FetchShop(context.Background(), srv.URL)
+			if !errors.Is(err, ErrWAFOrRateLimited) || calls != 1 {
+				t.Fatalf("unexpected HTML: calls=%d err=%v", calls, err)
+			}
+		})
+	}
+}
+
+func TestShopStopsWhenTLSClosesBeforeHTTP(t *testing.T) {
+	for _, platform := range []string{"acg-faka", "dujiao-next", "schema-org"} {
+		t.Run(platform, func(t *testing.T) {
+			var calls atomic.Int32
+			tr := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+				calls.Add(1)
+				client, server := net.Pipe()
+				go func() {
+					defer server.Close()
+					// Read the TLS ClientHello, then close without an HTTP response.
+					_, _ = server.Read(make([]byte, 32768))
+				}()
+				return client, nil
+			}}
+			conn, _ := NewRegistry(NewTestClient(&http.Client{Transport: tr, Timeout: time.Second})).Get(platform)
+			_, items, err := conn.FetchShop(context.Background(), "https://shop.example")
+			if !errors.Is(err, ErrTLSHandshake) || !errors.Is(err, io.EOF) || calls.Load() != 1 || len(items) != 0 {
+				t.Fatalf("early EOF: calls=%d items=%d err=%v", calls.Load(), len(items), err)
+			}
+		})
+	}
+}
+
+func TestShopStillCollectsWhenOptionalMetadataIsMissing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/public/products":
+			io.WriteString(w, `{"data":[{"id":1,"slug":"plus","title":"ChatGPT Plus","price_amount":120}]}`)
+		case "/user/api/index/commodity":
+			io.WriteString(w, `{"code":200,"data":[{"id":1,"name":"ChatGPT Plus","price":120,"status":1}]}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	for _, platform := range []string{"acg-faka", "dujiao-next"} {
+		conn, _ := NewRegistry(NewTestClient(srv.Client())).Get(platform)
+		_, items, err := conn.FetchShop(context.Background(), srv.URL)
+		if err != nil || len(items) != 1 {
+			t.Fatalf("%s: items=%d err=%v", platform, len(items), err)
+		}
 	}
 }
 
@@ -225,6 +317,93 @@ func TestSchemaOrgFetchAndVerify(t *testing.T) {
 	}
 }
 
+func TestFiveBuySubscriptionPricesAndStock(t *testing.T) {
+	const origin = "https://5buyai.com"
+	const page = origin + "/buy/chatgpt"
+	const aggregate = `<script type="application/ld+json">{"@type":"Product","name":"ChatGPT 账号或会员订阅",
+		"offers":{"@type":"AggregateOffer","lowPrice":"9.99","highPrice":"68000","priceCurrency":"CNY","availability":"https://schema.org/InStock"}}</script>`
+	const choices = `<div class="specification-btn" data-name="账号" data-price="9.99"></div>
+		<div class="specification-btn" data-price="90" data-name="Codex Credits 充值"></div>
+		<div class="specification-btn" data-price="1" data-name="补差价"></div>
+		<div class="specification-btn" data-price="360" data-name="Pro 验证代办"></div>
+		<div class="specification-btn specification-btn--rec"
+			data-price="165" data-price-usd="20" data-use-usd-price="false" data-name="Plus 月会员"></div>
+		<div class="specification-btn specification-btn--soldout" data-soldout="1" data-name="Plus 年会员（缺货）" data-price="1800"></div>`
+	_, items := parseSchemaOrgHTML(origin, page, aggregate+choices)
+	if len(items) != 2 || items[0].Price != 165 || items[0].Currency != "CNY" || !items[0].InStock || items[0].VariantName != "Plus 月会员" ||
+		items[1].InStock || items[1].Price != 1800 || items[1].SourceURL != page || items[0].SourceKey == items[1].SourceKey {
+		t.Fatalf("expected individual subscription prices, got %+v", items)
+	}
+	_, restocked := parseSchemaOrgHTML(origin, page, aggregate+`<div class="specification-btn" data-name="Plus 年会员" data-price="1699"></div>`)
+	if len(restocked) != 1 || !restocked[0].InStock || restocked[0].SourceKey != items[1].SourceKey {
+		t.Fatalf("restock must preserve the SKU: %+v", restocked)
+	}
+	if _, missing := parseSchemaOrgHTML(origin, page, aggregate); len(missing) != 0 {
+		t.Fatalf("the aggregate minimum must never be used as a subscription price")
+	}
+}
+
+func TestSchemaProductPagesStayInOneShopAndVerifyOnePage(t *testing.T) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path)
+		_, _ = w.Write([]byte(`<script type="application/ld+json">{"@type":"Product","sku":"` + r.URL.Path +
+			`","name":"ChatGPT Plus","offers":{"@type":"Offer","price":"115","availability":"https://schema.org/InStock"}}</script>`))
+	}))
+	defer srv.Close()
+	shop := config.SourceSeed{Platform: "schema-org", BaseURL: srv.URL + "/base", ProductPaths: []string{"/extra", "/cursor/", "/products/perplexity.html"}}
+	c, _ := NewRegistry(NewTestClient(srv.Client()), shop).Get(shop.Platform)
+	ctx := context.Background()
+	_, items, err := c.FetchShop(ctx, shop.BaseURL)
+	if err != nil || len(items) != 4 || items[0].SourceKey == items[1].SourceKey || items[1].SourceURL != srv.URL+"/extra" {
+		t.Fatalf("items=%+v err=%v", items, err)
+	}
+	for i, item := range items {
+		verified, err := c.VerifyItem(ctx, shop.BaseURL, item.VerifyRef, item.SourceKey)
+		if err != nil || verified.SourceKey != item.SourceKey || len(calls) != len(items)+1+i || calls[len(items)+i] != calls[i] {
+			t.Fatalf("unexpected verify requests %v, error %v", calls, err)
+		}
+	}
+	if _, err := c.VerifyItem(ctx, shop.BaseURL, "/unlisted", items[0].SourceKey); err == nil || len(calls) != 2*len(items) {
+		t.Fatalf("unlisted page must not be requested: %v", calls)
+	}
+	if _, err := c.VerifyItem(ctx, shop.BaseURL, "/extra", items[0].SourceKey); !errors.Is(err, ErrItemNotFound) {
+		t.Fatalf("the page alone cannot identify a SKU: %v", err)
+	}
+}
+
+func TestSchemaProductPagesRejectUnsafePaths(t *testing.T) {
+	base := "https://shop.example/base"
+	for _, path := range []string{"//other.example/p", "/../p", "/%2fother", "/p?key=1", "/p#x", "https://other.example/p"} {
+		c := NewSchemaOrg(NewTestClient(nil))
+		c.paths[base] = []string{path}
+		if _, _, err := c.fetchPage(context.Background(), base, path); !errors.Is(err, ErrNonPublicURL) {
+			t.Errorf("path %q was not rejected: %v", path, err)
+		}
+	}
+}
+
+func TestSchemaProductPagesStopOnChallengeOrMissingData(t *testing.T) {
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusOK} {
+		calls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			if r.URL.Path == "/base" {
+				_, _ = w.Write([]byte(`<script type="application/ld+json">{"@type":"Product","name":"ChatGPT Plus","offers":{"price":115}}</script>`))
+				return
+			}
+			w.WriteHeader(status)
+		}))
+		shop := config.SourceSeed{Platform: "schema-org", BaseURL: srv.URL + "/base", ProductPaths: []string{"/broken", "/later"}}
+		c, _ := NewRegistry(NewTestClient(srv.Client()), shop).Get(shop.Platform)
+		_, items, err := c.FetchShop(context.Background(), shop.BaseURL)
+		srv.Close()
+		if err == nil || len(items) != 0 || calls != 2 || (status == http.StatusTooManyRequests && !errors.Is(err, ErrWAFOrRateLimited)) {
+			t.Fatalf("status=%d calls=%d items=%+v err=%v", status, calls, items, err)
+		}
+	}
+}
+
 func TestWooCommerceFetchAndVerify(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -244,6 +423,27 @@ func TestWooCommerceFetchAndVerify(t *testing.T) {
 	v, err := c.VerifyItem(context.Background(), srv.URL, "7", "woo:7")
 	if err != nil || v.Price != 135.00 {
 		t.Fatalf("VerifyItem unexpected: %+v err=%v", v, err)
+	}
+}
+
+func TestWooCommerceRejectsPartialCatalogOnChallenge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") != "1" {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		batch := make([]map[string]any, 100)
+		for i := range batch {
+			batch[i] = map[string]any{"id": i + 1, "name": "Claude Pro", "prices": map[string]string{"price": "10000"}}
+		}
+		json.NewEncoder(w).Encode(batch)
+	}))
+	defer srv.Close()
+	c := NewWooCommerce(NewTestClient(srv.Client()))
+	_, items, err := c.FetchShop(context.Background(), srv.URL)
+	if !errors.Is(err, ErrWAFOrRateLimited) || len(items) > 0 {
+		t.Fatalf("got %d partial items and error %v", len(items), err)
 	}
 }
 

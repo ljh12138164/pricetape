@@ -106,3 +106,24 @@ func TestAPIEndpointsAndRateLimit(t *testing.T) {
 		t.Fatalf("products JSON err=%v len=%d", err, len(prodResp.Products))
 	}
 }
+
+func TestOfferCursor(t *testing.T) {
+	be := &stubBackend{}
+	h := NewServer(be, "https://price.ljhboard.cn", 2).Handler()
+	const path = "/api/v1/products/chatgpt-pro/offers?limit=1&after_id="
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path+"0", nil))
+	var page struct {
+		NextID int64 `json:"next_after_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || page.NextID != 1 {
+		t.Fatalf("missing cursor on full page: %s", rec.Body)
+	}
+	for _, value := range []string{"-1", "invalid", "9223372036854775808"} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path+value, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("after_id=%s returned %d", value, rec.Code)
+		}
+	}
+}

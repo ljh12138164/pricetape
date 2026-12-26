@@ -1,0 +1,124 @@
+name: CI and Deploy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & vet (Turborepo)
+        run: pnpm check
+
+      - name: Run unit tests (Turborepo)
+        run: pnpm test
+
+      - name: Build all apps (Turborepo)
+        env:
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_URL || 'https://price.ljhboard.cn' }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION || '' }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION || '' }}
+          BAIDU_SITE_VERIFICATION: ${{ vars.BAIDU_SITE_VERIFICATION || '' }}
+        run: pnpm build
+
+      - name: Check deployment scripts and release packaging
+        run: |
+          python3 deploy/server/test-release-packaging.py
+          bash -n deploy/server/deploy-pricetape
+          bash -n deploy/server/pricetape-deploy-gate
+          shellcheck deploy/server/deploy-pricetape deploy/server/pricetape-deploy-gate
+
+      - name: Build Go API release image
+        run: docker build --tag "pricetape-api:sha-${GITHUB_SHA}" apps/api
+
+      - name: Package release bundle
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          docker save "pricetape-api:sha-${GITHUB_SHA}" -o api-image.tar
+          tar -cf web-dist.tar -C apps/web/dist .
+          tar -czf pricetape-release.tar.gz \
+            api-image.tar \
+            web-dist.tar \
+            deploy/compose.yaml \
+            deploy/server/deploy-pricetape \
+            deploy/server/pricetape-deploy-gate \
+            deploy/server/pricetape-deploy.sudoers \
+            deploy/server/price.ljhboard.cn.conf
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: pricetape-release
+          path: pricetape-release.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: pricetape-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pricetape-release
+
+      - name: Notice when production environment is not configured yet
+        if: vars.DEPLOY_HOST == ''
+        run: |
+          echo "::notice::Skipped ECS deploy because vars.DEPLOY_HOST is not set in the 'production' GitHub environment yet. See deploy/README.md to enable auto-deploy."
+
+      - name: Deploy on Alibaba Cloud ECS (API + static web + Nginx sync)
+        if: vars.DEPLOY_HOST != ''
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/pricetape_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/pricetape_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "pricetape-deploy@$DEPLOY_HOST" "deploy sha-${GITHUB_SHA}" < pricetape-release.tar.gz
+
+      - name: Verify public endpoints
+        if: vars.DEPLOY_HOST != '' && vars.PUBLIC_URL != ''
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/health" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/" -o /dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/api/v1/products" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/atom.xml" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/llms.txt" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/sitemap.xml" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/robots.txt" >/dev/null
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "${PUBLIC_URL%/}/og/og-zh.png" -o /dev/null

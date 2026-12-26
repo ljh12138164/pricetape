@@ -164,7 +164,9 @@ func (s *Store) ListDueShops(ctx context.Context, all bool) ([]domain.Shop, erro
 		       consecutive_fails, next_collect_at, last_collected_at, last_changed_at, last_error
 		FROM shops
 		WHERE enabled = TRUE`
-	if !all {
+	if all {
+		query += ` AND (consecutive_fails = 0 OR next_collect_at <= NOW())`
+	} else {
 		query += ` AND next_collect_at <= NOW()`
 	}
 	query += ` ORDER BY next_collect_at ASC`
@@ -243,14 +245,14 @@ func (s *Store) UpsertShopOffers(
 
 		var existingID int64
 		var oldPrice float64
-		var oldCurrency string
+		var oldCurrency, oldProduct string
 		var oldInStock bool
 		err := tx.QueryRow(ctx, `
-			SELECT id, price::double precision, currency, in_stock
+			SELECT id, price::double precision, currency, in_stock, product_slug
 			FROM offers
 			WHERE shop_token = $1 AND source_key = $2`,
 			shop.Token, in.SourceKey,
-		).Scan(&existingID, &oldPrice, &oldCurrency, &oldInStock)
+		).Scan(&existingID, &oldPrice, &oldCurrency, &oldInStock, &oldProduct)
 
 		riskFlags := in.RiskFlags
 		if riskFlags == nil {
@@ -295,6 +297,7 @@ func (s *Store) UpsertShopOffers(
 			return outcome, err
 		}
 
+		affected[oldProduct] = struct{}{}
 		eventType := detectChangeEvent(oldPrice, in.Price, oldCurrency, in.Currency, oldInStock, in.InStock)
 		if eventType != "" {
 			outcome.AnyChanged = true
@@ -452,7 +455,8 @@ func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) e
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, product_slug, delivery_type, title, variant_name, price::double precision, currency, in_stock
 		FROM offers
-		WHERE is_active = TRUE AND product_slug = ANY($1)`,
+		WHERE is_active = TRUE AND product_slug = ANY($1)
+		ORDER BY id`,
 		productSlugs,
 	)
 	if err != nil {
@@ -479,11 +483,13 @@ func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) e
 	}
 	defer tx.Rollback(ctx)
 
-	for id, m := range marks {
+	// Overlapping shop refreshes must lock offers in the same order.
+	for _, c := range cands {
+		m := marks[c.ID]
 		if _, err := tx.Exec(ctx, `
 			UPDATE offers SET is_anomaly = $2, anomaly_reason = $3
 			WHERE id = $1 AND (is_anomaly IS DISTINCT FROM $2 OR anomaly_reason IS DISTINCT FROM $3)`,
-			id, m.IsAnomaly, m.Reason,
+			c.ID, m.IsAnomaly, m.Reason,
 		); err != nil {
 			return err
 		}
@@ -538,6 +544,7 @@ type OfferFilter struct {
 	Query          string
 	Sort           string // price_asc | price_desc | freshest
 	Limit          int
+	AfterID        *int64 // Stable ID order for reading an entire product across multiple pages.
 }
 
 func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error) {
@@ -574,6 +581,11 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		orderBy = "GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at)) DESC, (o.currency = 'CNY') DESC, o.price ASC"
 	}
 
+	if f.AfterID != nil {
+		args = append(args, *f.AfterID)
+		conds = append(conds, fmt.Sprintf("o.id > $%d", len(args)))
+		orderBy = "o.id ASC"
+	}
 	args = append(args, f.Limit)
 	query := fmt.Sprintf(`
 		SELECT

@@ -1,8 +1,55 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { PriceBoard } from "../components/PriceBoard";
+
+const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${siteOrigin}/#website`,
+      name: "PriceTape",
+      alternateName: "PriceTape AI 订阅比价",
+      url: `${siteOrigin}/`,
+      inLanguage: "zh-CN",
+      description:
+        "实时对比第三方店铺的 ChatGPT Plus、Claude、Cursor、Gemini、Grok、Perplexity 订阅价格，按直充、成品号与拼车分类筛选，下单前可即时查库存。",
+    },
+    {
+      "@type": "WebApplication",
+      "@id": `${siteOrigin}/#app`,
+      name: "PriceTape AI 订阅比价工作台",
+      url: `${siteOrigin}/`,
+      applicationCategory: "ShoppingApplication",
+      operatingSystem: "Web",
+      inLanguage: "zh-CN",
+      isAccessibleForFree: true,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "CNY",
+      },
+    },
+    {
+      "@type": "ItemList",
+      "@id": `${siteOrigin}/#catalog`,
+      name: "收录的 AI 订阅品牌",
+      numberOfItems: 6,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "ChatGPT Plus / Pro" },
+        { "@type": "ListItem", position: 2, name: "Claude Pro / Max" },
+        { "@type": "ListItem", position: 3, name: "Cursor Pro" },
+        { "@type": "ListItem", position: 4, name: "Google AI Pro (Gemini)" },
+        { "@type": "ListItem", position: 5, name: "SuperGrok / X Premium" },
+        { "@type": "ListItem", position: 6, name: "Perplexity Pro" },
+      ],
+    },
+  ],
+};
 ---
 
-<BaseLayout>
+<BaseLayout canonicalPath="/" jsonLd={jsonLd}>
   <PriceBoard client:load />
 </BaseLayout>

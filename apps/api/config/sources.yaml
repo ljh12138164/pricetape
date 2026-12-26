@@ -1,5 +1,5 @@
 # PriceTape Plan-A compliant public sources & official benchmarks
-# All enabled seed shops verified as public, non-WAF JSON APIs on 2026-12-26.
+# Public JSON and Schema.org JSON-LD sources checked on 2026-12-26.
 
 products:
   - slug: chatgpt-plus
@@ -160,6 +160,406 @@ sources:
     tier: warm
     verifiable: true
     enabled: true
+  - token: dujiao-ccdawang
+    name: cc-cat
+    platform: dujiao-next
+    base_url: https://ccdawang.win
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-lemon-watermelon
+    name: Lemon-Watermelon
+    platform: dujiao-next
+    base_url: https://lemon-watermelon.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-ouvg
+    name: 麦门商店
+    platform: dujiao-next
+    base_url: https://ouvg.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-payforgpt
+    name: PayForGPT
+    platform: dujiao-next
+    base_url: https://payforgpt.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-shitaistore
+    name: SHITAI
+    platform: dujiao-next
+    base_url: https://shitaistore.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-goufox
+    name: 闪购狐
+    platform: dujiao-next
+    base_url: https://goufox.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-autnine
+    name: 秋九一卡网
+    platform: dujiao-next
+    base_url: https://autnine.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-mfhubs
+    name: 沐风小铺
+    platform: dujiao-next
+    base_url: https://mfhubs.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aicc98
+    name: AICC数卡商城
+    platform: dujiao-next
+    base_url: https://aicc98.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-zynexus
+    name: AI代充商城
+    platform: dujiao-next
+    base_url: https://shop.zynexus.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aishuka
+    name: Aishuka商城
+    platform: dujiao-next
+    base_url: https://aishuka.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-whh985
+    name: 王哈哈
+    platform: dujiao-next
+    base_url: https://shop.whh985.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-9981store
+    name: 9981store
+    platform: dujiao-next
+    base_url: https://www.9981store.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-8884999
+    name: 云洲AI
+    platform: dujiao-next
+    base_url: https://8884999.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-agentskill
+    name: 会员小铺
+    platform: dujiao-next
+    base_url: https://ai.agentskill.asia
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aiccpay
+    name: AI大玩家
+    platform: dujiao-next
+    base_url: https://aiccpay.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aicici888
+    name: CCAI权益站
+    platform: dujiao-next
+    base_url: https://aicici888.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-esfine
+    name: Esfine
+    platform: dujiao-next
+    base_url: https://blog.esfine.chat
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-cdstools
+    name: RISA-AI
+    platform: dujiao-next
+    base_url: https://cdstools.shop
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-dao8x
+    name: DAO8X
+    platform: dujiao-next
+    base_url: https://dao8x.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-faith6
+    name: Faith6
+    platform: dujiao-next
+    base_url: https://faith6.online
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-flyai
+    name: FlyAI
+    platform: dujiao-next
+    base_url: https://flyai.qzz.io
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-ggb
+    name: GGB充值
+    platform: dujiao-next
+    base_url: https://ggb.plus
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-gssyxzz
+    name: 布布Ai
+    platform: dujiao-next
+    base_url: https://gssyxzz.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-xckj
+    name: 星辰小铺
+    platform: dujiao-next
+    base_url: https://kw.xckj.site
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-linshou
+    name: 小林发卡
+    platform: dujiao-next
+    base_url: https://linshou.me
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-morimm
+    name: Morimm
+    platform: dujiao-next
+    base_url: https://morimm.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-gogo77
+    name: GOGO商店
+    platform: dujiao-next
+    base_url: https://pay.gogo77.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-gtgstore
+    name: 光头哥小卖铺
+    platform: dujiao-next
+    base_url: https://gtgstore.org
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-tz
+    name: 桃子商店
+    platform: dujiao-next
+    base_url: https://shop.tz.ci
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-viaai
+    name: 维维AI
+    platform: dujiao-next
+    base_url: https://shop.viaai.one
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-wenvo
+    name: Wenvo
+    platform: dujiao-next
+    base_url: https://shop.wenvo.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-songsongcard
+    name: 松松AI
+    platform: dujiao-next
+    base_url: https://songsongcard.shop
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-xiaoxin98
+    name: 小新
+    platform: dujiao-next
+    base_url: https://xiaoxin-98.xin
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-xxxyan
+    name: 乄杂货小店
+    platform: dujiao-next
+    base_url: https://xxxyan.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-51xueai
+    name: xueai.do
+    platform: dujiao-next
+    base_url: https://51xueai.org
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-baicai
+    name: BaicaiShop
+    platform: dujiao-next
+    base_url: https://shop.baicai.club
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-dali2897
+    name: 大发AI交流交易
+    platform: dujiao-next
+    base_url: https://card.dali2897.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aikeys
+    name: aikeys.fun
+    platform: dujiao-next
+    base_url: https://aikeys.fun
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-airoot
+    name: airoot.shop
+    platform: dujiao-next
+    base_url: https://airoot.shop
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aiwubo
+    name: aiwubo.com
+    platform: dujiao-next
+    base_url: https://aiwubo.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-egou
+    name: egou.fun
+    platform: dujiao-next
+    base_url: https://egou.fun
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-faka-aipyuyan
+    name: faka.aipyuyan.com
+    platform: dujiao-next
+    base_url: https://faka.aipyuyan.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-guspeaking
+    name: guspeaking.com
+    platform: dujiao-next
+    base_url: https://guspeaking.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-hongshao-ka8
+    name: hongshao.ka8.ai
+    platform: dujiao-next
+    base_url: https://hongshao.ka8.ai
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-jzai1688
+    name: jzai1688.com
+    platform: dujiao-next
+    base_url: https://jzai1688.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-kkfaka
+    name: kkfaka.xyz
+    platform: dujiao-next
+    base_url: https://kkfaka.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-makerich-indevs
+    name: makerich.indevs.in
+    platform: dujiao-next
+    base_url: https://makerich.indevs.in
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-qfufu
+    name: qfufu.com
+    platform: dujiao-next
+    base_url: https://qfufu.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-quenjoy
+    name: quenjoy.com
+    platform: dujiao-next
+    base_url: https://quenjoy.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-rainy-0860342
+    name: rainy.0860342.xyz
+    platform: dujiao-next
+    base_url: https://rainy.0860342.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-s-ka8
+    name: s.ka8.ai
+    platform: dujiao-next
+    base_url: https://s.ka8.ai
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-shop-axl123
+    name: shop.axl123.top
+    platform: dujiao-next
+    base_url: https://shop.axl123.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-shop-jikexm
+    name: shop.jikexm.com
+    platform: dujiao-next
+    base_url: https://shop.jikexm.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-siyue666-cc
+    name: siyue666.cc.cd
+    platform: dujiao-next
+    base_url: https://siyue666.cc.cd
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-ididduo
+    name: www.ididduo.com
+    platform: dujiao-next
+    base_url: https://www.ididduo.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-xwxplus
+    name: xwxplus.top
+    platform: dujiao-next
+    base_url: https://xwxplus.top
+    tier: warm
+    verifiable: true
+    enabled: true
 
   # ACG-Faka public JSON API stores
   - token: acg-ybkjs
@@ -309,12 +709,612 @@ sources:
     tier: warm
     verifiable: true
     enabled: true
+  - token: acg-502ai
+    name: 502AI
+    platform: acg-faka
+    base_url: https://502ai.vip
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aivbra
+    name: HuaBF软件商城
+    platform: acg-faka
+    base_url: https://c.aivbra.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-rainmaker
+    name: Rainmaker小店
+    platform: acg-faka
+    base_url: https://shop.rainmakerplan.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-svipaiai
+    name: svipaiai.com
+    platform: acg-faka
+    base_url: https://svipaiai.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aayuantou
+    name: AI会员直充与成品号
+    platform: acg-faka
+    base_url: https://www.aayuantou.dpdns.org
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-gpt3plus
+    name: 陈鹏AI服务
+    platform: acg-faka
+    base_url: https://gpt3plus.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aixiamo
+    name: AIXiamo
+    platform: acg-faka
+    base_url: https://www.aixiamo.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aihao66
+    name: 阿泽
+    platform: acg-faka
+    base_url: https://aihao66.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ai-member
+    name: AI-MEMBER发卡网
+    platform: acg-faka
+    base_url: https://ai-member.icu
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aizzx
+    name: AI猪的店铺
+    platform: acg-faka
+    base_url: https://aizzx.me
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shaokai88
+    name: shaokai88.vip
+    platform: acg-faka
+    base_url: https://shaokai88.vip
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-xmkami
+    name: 熊猫卡网
+    platform: acg-faka
+    base_url: https://xmkami.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-baibaicat
+    name: RuiLao的AI小店
+    platform: acg-faka
+    base_url: https://ycy.baibaicat.site
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-cheggnow
+    name: 晴天小店
+    platform: acg-faka
+    base_url: https://cool.cheggnow.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-prismaishop
+    name: Prism会员小铺
+    platform: acg-faka
+    base_url: https://www.prismaishop.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ai-melody
+    name: April-Melody-AI
+    platform: acg-faka
+    base_url: https://ai-melody.store
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ai235
+    name: AI批发店铺
+    platform: acg-faka
+    base_url: https://ai235.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-hongyunai
+    name: 鸿运AI
+    platform: acg-faka
+    base_url: https://ka.hongyunai.pro
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ki1
+    name: ai杂货铺
+    platform: acg-faka
+    base_url: https://ki1.me
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-luxifa
+    name: 路西法小铺
+    platform: acg-faka
+    base_url: https://luxifa.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-zhcgo
+    name: 智惠充
+    platform: acg-faka
+    base_url: https://zhcgo.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-hopeai
+    name: 知云小卖部
+    platform: acg-faka
+    base_url: https://go.hopeai.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-tgcz
+    name: Telegram会员充值
+    platform: acg-faka
+    base_url: https://tgcz.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aishopstore
+    name: 米卡店铺
+    platform: acg-faka
+    base_url: https://buy.aishopstore.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-154784687
+    name: 154784687.xyz
+    platform: acg-faka
+    base_url: https://154784687.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-91mhao
+    name: 91mhao.com
+    platform: acg-faka
+    base_url: https://91mhao.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-abogain-de5
+    name: abogain.de5.net
+    platform: acg-faka
+    base_url: https://abogain.de5.net
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ai-mianbaoshuai
+    name: ai.mianbaoshuai.com
+    platform: acg-faka
+    base_url: https://ai.mianbaoshuai.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aic888
+    name: aic888.vip
+    platform: acg-faka
+    base_url: https://aic888.vip
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aicharge
+    name: aicharge.vip
+    platform: acg-faka
+    base_url: https://aicharge.vip
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aipay-8225c
+    name: aipay.8225c.cn
+    platform: acg-faka
+    base_url: https://aipay.8225c.cn
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aizhanghao
+    name: aizhanghao.xyz
+    platform: acg-faka
+    base_url: https://aizhanghao.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-beijun963
+    name: beijun963.top
+    platform: acg-faka
+    base_url: https://beijun963.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-buyaivip
+    name: buyaivip.com
+    platform: acg-faka
+    base_url: https://buyaivip.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ellaixshop
+    name: ellaixshop.com
+    platform: acg-faka
+    base_url: https://ellaixshop.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-funwei
+    name: funwei.cyou
+    platform: acg-faka
+    base_url: https://funwei.cyou
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-nailong666
+    name: nailong666.com
+    platform: acg-faka
+    base_url: https://nailong666.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-niangaomao
+    name: niangaomao.vip
+    platform: acg-faka
+    base_url: https://niangaomao.vip
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shop-558669
+    name: shop.558669.xyz
+    platform: acg-faka
+    base_url: https://shop.558669.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shop-jarcheng
+    name: shop.jarcheng.top
+    platform: acg-faka
+    base_url: https://shop.jarcheng.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shop-planetai-dpdns
+    name: shop.planetai.dpdns.org
+    platform: acg-faka
+    base_url: https://shop.planetai.dpdns.org
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-shopgpt
+    name: shopgpt.plus
+    platform: acg-faka
+    base_url: https://shopgpt.plus
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-ahogolic
+    name: www.ahogolic.store
+    platform: acg-faka
+    base_url: https://www.ahogolic.store
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-aiking88
+    name: www.aiking88.store
+    platform: acg-faka
+    base_url: https://www.aiking88.store
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-xiaobaivip
+    name: xiaobaivip.xyz
+    platform: acg-faka
+    base_url: https://xiaobaivip.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-xiyueai
+    name: xiyueai.cc
+    platform: acg-faka
+    base_url: https://xiyueai.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-sff05
+    name: sff05.top
+    platform: acg-faka
+    base_url: https://sff05.top
+    tier: warm
+    verifiable: true
+    enabled: true
 
   # Schema.org JSON-LD independent storefronts
   - token: schema-needgpt
     name: NeedGPT
     platform: schema-org
     base_url: https://needgpt.cn/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-proplus
+    name: ProPlus.CV
+    platform: schema-org
+    base_url: https://proplus.cv/perplexity-pro/
+    product_paths:
+      - /claude-max-20x/
+      - /claude-max-5x/
+      - /claude/
+      - /cursor/
+      - /gemini/
+      - /grok/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-xingbao
+    name: 星星小店
+    platform: schema-org
+    base_url: https://xingbao-ai.shop/products/1
+    product_paths:
+      - /products/chatgpt-plus-30d
+      - /products/chatgpt-plus-cover
+      - /products/chatgpt-plus-yearly
+      - /products/chatgpt-pro-20x-ph
+      - /products/chatgpt-pro-20x-warranty
+      - /products/chatgpt-pro-50x
+      - /products/chatgpt-pro-5x-ios
+      - /products/chatgpt-pro-5x-warranty
+      - /products/claude-max-20x-ios
+      - /products/claude-max-5x-ios
+      - /products/claude-pro-ni
+      - /products/gemini-pro-ios
+      - /products/gemini-ultra-20x-ios
+      - /products/gemini-ultra-5x-ios
+      - /products/grok-plus-official
+      - /products/grok-premium-official
+      - /products/grok-ultra-official
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-callai
+    name: CallAI小铺
+    platform: schema-org
+    base_url: https://shop.callai.one/products/gemini-pro-monthly
+    product_paths:
+      - /products/codex-plus-monthly
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-zhangsan
+    name: 张三的店
+    platform: schema-org
+    base_url: https://zhangsan.link/product/claude
+    product_paths:
+      - /product/chatgpt
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-buybuytopup
+    name: BuyBuy代充
+    platform: schema-org
+    base_url: https://buybuytopup.cn/product/chatgpt-plus-ios/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-xiaoyangplus
+    name: 小羊Plus
+    platform: schema-org
+    base_url: https://xiaoyangplus.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-aikashop
+    name: AI卡商城
+    platform: schema-org
+    base_url: https://aikashop.com/products/cursor.html
+    product_paths:
+      - /products/chatgpt.html
+      - /products/claude.html
+      - /products/gemini.html
+      - /products/perplexity.html
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-chonggrok
+    name: ChongGrok
+    platform: schema-org
+    base_url: https://chonggrok.com/perplexity
+    product_paths:
+      - /gemini
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-aisourceshop
+    name: AI Source Shop
+    platform: schema-org
+    base_url: https://aisourceshop.com/item/1000025
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-chong-nerver
+    name: chong.nerver.cc
+    platform: schema-org
+    base_url: https://chong.nerver.cc/product/d19aed26-00c2-4e5b-9228-c6ddbf504f0e
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-dgtsell
+    name: dgtsell.com
+    platform: schema-org
+    base_url: https://dgtsell.com/products/gpt-54-chatgpt-plus-
+    product_paths:
+      - /products/claude-max-100-subscription
+      - /products/claude-pro-account
+      - /products/gemini3-pro-nianfei
+      - /products/google-ai-ultra-250-subscription
+      - /products/google-ai-ultra-5x-subscription
+      - /products/gpt-pro-200
+      - /products/gpt-pro20x
+      - /products/gpt-pro500
+      - /products/gpt-pro5x
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-getvip
+    name: getvip.pro
+    platform: schema-org
+    base_url: https://getvip.pro/product/chatgpt
+    product_paths:
+      - /product/gemini
+      - /product/x-subscription
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-ai66
+    name: ai66.org
+    platform: schema-org
+    base_url: https://ai66.org/
+    product_paths:
+      - /claude
+      - /gemini
+      - /grok
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-catcard
+    name: catcard.ai
+    platform: schema-org
+    base_url: https://catcard.ai/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-cursor-zhangyuwang
+    name: cursor.zhangyuwang.cn
+    platform: schema-org
+    base_url: https://cursor.zhangyuwang.cn/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-gpt20x
+    name: gpt20x.com
+    platform: schema-org
+    base_url: https://gpt20x.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-gptplus
+    name: gptplus.cv
+    platform: schema-org
+    base_url: https://gptplus.cv/
+    product_paths:
+      - /claude
+      - /cursor
+      - /perplexity
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-openmead
+    name: openmead.com
+    platform: schema-org
+    base_url: https://openmead.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-pgidbuy
+    name: pgidbuy.com
+    platform: schema-org
+    base_url: https://pgidbuy.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-tangyun
+    name: tangyun.ai
+    platform: schema-org
+    base_url: https://tangyun.ai/
+    product_paths:
+      - /product/gpt-topup-ios
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-upclaude
+    name: upclaude.com
+    platform: schema-org
+    base_url: https://upclaude.com/purchase
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-getplus
+    name: www.getplus.ai
+    platform: schema-org
+    base_url: https://www.getplus.ai/
+    product_paths:
+      - /chatgpt-pro
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-pay2gpt
+    name: pay2gpt.com
+    platform: schema-org
+    base_url: https://pay2gpt.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-5buyai
+    name: 5buyai.com
+    platform: schema-org
+    base_url: https://5buyai.com/buy/chatgpt
+    product_paths:
+      - /buy/claude
+      - /buy/gemini
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-gptmiao
+    name: gptmiao.com
+    platform: schema-org
+    base_url: https://gptmiao.com/products/chatgpt-plus-annual-chongzhi
+    product_paths:
+      - /products/chatgpt-pro-20x-chongzhi
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-zeroai
+    name: zeroai.si
+    platform: schema-org
+    base_url: https://zeroai.si/product/42
+    product_paths:
+      - /product/43
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-ssad
+    name: ssad.shop
+    platform: schema-org
+    base_url: https://ssad.shop/buy/14
+    product_paths:
+      - /product/claude-pro
+      - /product/google-ultra-5x-dedicated
+      - /product/grok-plus-cdk
+      - /product/codex-pro-5x-recharge
+      - /product/codex-pro-25x-recharge
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-xingqiaosub
+    name: xingqiaosub.com
+    platform: schema-org
+    base_url: https://xingqiaosub.com/
     tier: warm
     verifiable: true
     enabled: true

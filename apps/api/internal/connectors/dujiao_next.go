@@ -3,7 +3,6 @@ package connectors
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -100,7 +99,7 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 	currency := "CNY"
 	var cfgResp dujiaoConfigResp
 	if err := d.client.GetJSON(ctx, origin+"/api/v1/public/config", &cfgResp); err != nil {
-		if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		if abortAfterMetadataError(ctx, err) {
 			return shopName, nil, err
 		}
 	} else if cfgResp.StatusCode == 0 {
@@ -117,7 +116,7 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 	categories := make(map[int]string)
 	var catResp dujiaoCategoriesResp
 	if err := d.client.GetJSON(ctx, origin+"/api/v1/public/categories", &catResp); err != nil {
-		if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		if abortAfterMetadataError(ctx, err) {
 			return shopName, nil, err
 		}
 	} else if catResp.StatusCode == 0 {
@@ -335,12 +334,14 @@ func dujiaoSpecLabel(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
 	}
-	if s := localizedText(raw); s != "" {
-		return s
-	}
 	var m map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &m); err != nil || len(m) == 0 {
-		return ""
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return localizedText(raw)
+	}
+	for _, lang := range []string{"zh-CN", "zh-TW", "en-US", "en"} {
+		if _, ok := m[lang]; ok {
+			return localizedText(raw)
+		}
 	}
 	keys := make([]string, 0, len(m))
 	for k := range m {

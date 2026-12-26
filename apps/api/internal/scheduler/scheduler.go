@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -71,7 +72,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 	}
 }
 
-// RunAllOnce runs a single pass across all enabled shops (used by `pricetape collect`).
+// RunAllOnce refreshes enabled shops outside failure backoff.
 func (s *Scheduler) RunAllOnce(ctx context.Context) (okCount, errCount int) {
 	return s.runDue(ctx, true)
 }
@@ -132,16 +133,18 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 }
 
 func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, error) {
-	conn, ok := s.registry.Get(sh.Platform)
-	if !ok {
-		return nil, nil
-	}
-
 	start := time.Now()
 	shopCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	shopName, rawItems, err := conn.FetchShop(shopCtx, sh.BaseURL)
+	var shopName string
+	var rawItems []connectors.RawItem
+	var err error
+	if conn, ok := s.registry.Get(sh.Platform); ok {
+		shopName, rawItems, err = conn.FetchShop(shopCtx, sh.BaseURL)
+	} else {
+		err = errors.New("unsupported shop platform")
+	}
 	durMs := int(time.Since(start).Milliseconds())
 	if err != nil {
 		nextAt := NextFailureCollectAt(time.Now(), sh.ConsecutiveFails+1, errors.Is(err, connectors.ErrWAFOrRateLimited))
@@ -152,14 +155,55 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 		return nil, err
 	}
 
-	inputs := make([]db.UpsertOfferInput, 0, len(rawItems))
+	inputs, stats := MatchOffers(rawItems)
+	now := time.Now()
+	scheduleNext := func(anyInStock, anyChanged bool) (string, time.Time) {
+		tier := NextTier(sh.Tier, anyInStock, anyChanged, sh.LastChangedAt, now)
+		return tier, now.Add(s.tierInterval(tier))
+	}
+
+	outcome, err := s.store.UpsertShopOffers(ctx, sh, shopName, len(rawItems), inputs, scheduleNext, durMs)
+	if err != nil {
+		s.logger.Error("persist shop offers failed", "shop", sh.Token, "err", err)
+		return nil, err
+	}
+
+	s.logger.Info("shop collected",
+		"shop", sh.Token, "platform", sh.Platform, "tier", outcome.NextTier,
+		"raw", len(rawItems), "matched", outcome.OffersUpserted, "match_pct", stats.MatchPct,
+		"in_stock", stats.InStock, "invalid_price", stats.InvalidPrice,
+		"unmatched", stats.Unmatched, "duplicate", stats.Duplicate,
+		"changed", outcome.AnyChanged, "ms", durMs)
+	return outcome.AffectedProducts, nil
+}
+
+type MatchStats struct {
+	InvalidPrice, Unmatched, Duplicate, InStock int
+	MatchPct                                    float64
+}
+
+// MatchOffers applies the same pricing, classification and deduplication rules to discovery and collection.
+func MatchOffers(rawItems []connectors.RawItem) ([]db.UpsertOfferInput, MatchStats) {
+	var stats MatchStats
+	seen := make(map[string]bool)
+	var inputs []db.UpsertOfferInput
 	for _, raw := range rawItems {
-		if raw.Price <= 0 {
+		if raw.Price <= 0 || math.IsNaN(raw.Price) || math.IsInf(raw.Price, 0) {
+			stats.InvalidPrice++
 			continue
 		}
 		productSlug := domain.ClassifyProduct(raw.Title, raw.VariantName, raw.CategoryName)
 		if productSlug == "" {
+			stats.Unmatched++
 			continue
+		}
+		if seen[raw.SourceKey] {
+			stats.Duplicate++
+			continue
+		}
+		seen[raw.SourceKey] = true
+		if raw.InStock {
+			stats.InStock++
 		}
 		inputs = append(inputs, db.UpsertOfferInput{
 			SourceKey:     raw.SourceKey,
@@ -180,23 +224,10 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 		})
 	}
 
-	now := time.Now()
-	scheduleNext := func(anyInStock, anyChanged bool) (string, time.Time) {
-		tier := NextTier(sh.Tier, anyInStock, anyChanged, sh.LastChangedAt, now)
-		return tier, now.Add(s.tierInterval(tier))
+	if len(rawItems) > 0 {
+		stats.MatchPct = math.Round(10000*float64(len(inputs))/float64(len(rawItems))) / 100
 	}
-
-	outcome, err := s.store.UpsertShopOffers(ctx, sh, shopName, len(rawItems), inputs, scheduleNext, durMs)
-	if err != nil {
-		s.logger.Error("persist shop offers failed", "shop", sh.Token, "err", err)
-		return nil, err
-	}
-
-	s.logger.Info("shop collected",
-		"shop", sh.Token, "platform", sh.Platform, "tier", outcome.NextTier,
-		"raw", len(rawItems), "matched", outcome.OffersUpserted, "changed", outcome.AnyChanged,
-		"ms", durMs)
-	return outcome.AffectedProducts, nil
+	return inputs, stats
 }
 
 func (s *Scheduler) tierInterval(tier string) time.Duration {

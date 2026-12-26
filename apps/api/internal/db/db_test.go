@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,5 +104,56 @@ func TestMemStoreEndToEndFlow(t *testing.T) {
 	events, err := repo.ListRecentFeedEvents(ctx, 10)
 	if err != nil || len(events) != 1 || events[0].EventType != "price_drop" {
 		t.Fatalf("ListRecentFeedEvents got %+v err=%v", events, err)
+	}
+}
+
+func TestOfferCursorReadsBeyond200(t *testing.T) {
+	repo := NewMemStore()
+	ctx := context.Background()
+	shop := domain.Shop{Token: "test"}
+	inputs := make([]UpsertOfferInput, 203)
+	for i := range inputs {
+		inputs[i] = UpsertOfferInput{
+			SourceKey: strconv.Itoa(i), ProductSlug: "chatgpt-pro",
+			Currency: "CNY", Price: 600, InStock: i != 1,
+		}
+	}
+	if _, err := repo.UpsertShopOffers(ctx, shop, "", len(inputs), inputs, func(bool, bool) (string, time.Time) {
+		return domain.TierWarm, time.Now()
+	}, 1); err != nil {
+		t.Fatal(err)
+	}
+	var cursor int64
+	filter := OfferFilter{ProductSlug: "chatgpt-pro", InStockOnly: true, Limit: 200, AfterID: &cursor}
+	for _, count := range []int{200, 2, 0} {
+		page, err := repo.ListProductOffers(ctx, filter)
+		if err != nil || len(page) != count {
+			t.Fatalf("after %d got %d offers, want %d: %v", cursor, len(page), count, err)
+		}
+		for _, offer := range page {
+			if offer.ID <= cursor || !offer.InStock {
+				t.Fatalf("unexpected offer %d after %d", offer.ID, cursor)
+			}
+			cursor = offer.ID
+		}
+	}
+}
+
+func TestReclassificationRefreshesBothPriceGroups(t *testing.T) {
+	repo := NewMemStore()
+	shop := domain.Shop{Token: "test"}
+	input := UpsertOfferInput{SourceKey: "1", ProductSlug: "chatgpt-plus", Currency: "CNY", Price: 610, InStock: true}
+	schedule := func(bool, bool) (string, time.Time) { return domain.TierWarm, time.Now() }
+	save := func() ShopSyncOutcome {
+		out, err := repo.UpsertShopOffers(context.Background(), shop, "", 1, []UpsertOfferInput{input}, schedule, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	save()
+	input.ProductSlug = "chatgpt-pro"
+	if got := save().AffectedProducts; len(got) != 2 {
+		t.Fatalf("need to recompute both Plus and Pro medians, got %v", got)
 	}
 }
