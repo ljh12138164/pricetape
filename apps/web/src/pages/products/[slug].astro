@@ -1,0 +1,48 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { PriceBoard } from "../../components/PriceBoard";
+import { PRODUCT_SEO_LIST, type ProductSeoEntry } from "../../lib/productSeo";
+
+export function getStaticPaths() {
+  return PRODUCT_SEO_LIST.map((product) => ({
+    params: { slug: product.slug },
+    props: { product },
+  }));
+}
+
+const { product } = Astro.props as { product: ProductSeoEntry };
+const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+const pageUrl = `${siteOrigin}/products/${product.slug}/`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${pageUrl}#webpage`,
+      url: pageUrl,
+      name: product.title,
+      description: product.description,
+      inLanguage: "zh-CN",
+      isPartOf: { "@id": `${siteOrigin}/#website` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${pageUrl}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "PriceTape AI 订阅比价", item: `${siteOrigin}/` },
+        { "@type": "ListItem", position: 2, name: `${product.displayName} 比价`, item: pageUrl },
+      ],
+    },
+  ],
+};
+---
+
+<BaseLayout
+  title={product.title}
+  description={product.description}
+  canonicalPath={`/products/${product.slug}/`}
+  jsonLd={jsonLd}
+>
+  <PriceBoard client:load initialSlug={product.slug} />
+</BaseLayout>

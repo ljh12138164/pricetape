@@ -43,6 +43,9 @@ func (b *appBackend) ListProductOffers(ctx context.Context, q api.OfferQuery) ([
 		AfterID:        q.AfterID,
 	})
 }
+func (b *appBackend) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
+	return b.store.GetOffer(ctx, id)
+}
 func (b *appBackend) GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error) {
 	return b.store.GetOfferHistory(ctx, offerID, days)
 }

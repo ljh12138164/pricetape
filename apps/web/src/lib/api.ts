@@ -113,6 +113,19 @@ export async function fetchAllOffers(slug: string, signal?: AbortSignal): Promis
   }
 }
 
+export async function fetchOfferDetail(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ offer: Offer; history: HistoryPoint[] } | null> {
+  const res = await fetch(`/api/v1/offers/${id}`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
 export async function fetchOfferHistory(id: number, days = 30): Promise<{ offer_id: number; history: HistoryPoint[] }> {
   const res = await fetch(`/api/v1/offers/${id}/history?days=${days}`, {
     headers: { Accept: "application/json" },

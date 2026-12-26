@@ -163,8 +163,9 @@ func (s *Server) serveMarkdownProduct(w http.ResponseWriter, r *http.Request, sl
 		writePriceTapeOffersTable(&b, offers)
 	}
 
+	canonicalURL := fmt.Sprintf("%s/products/%s/", s.publicSiteURL, slug)
 	mdURL := fmt.Sprintf("%s/products/%s.md", s.publicSiteURL, slug)
-	writeMarkdown(w, s.publicSiteURL+"/", mdURL, b.String())
+	writeMarkdown(w, canonicalURL, mdURL, b.String())
 }
 
 func writePriceTapeOffersTable(b *strings.Builder, offers []domain.Offer) {

@@ -5,4 +5,44 @@
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/chatgpt-plus/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/chatgpt-pro/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/claude-pro/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/claude-max/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/cursor-pro/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/gemini-pro/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/grok-premium/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://price.ljhboard.cn/products/perplexity-pro/</loc>
+    <changefreq>hourly</changefreq>
+    <priority>0.9</priority>
+  </url>
 </urlset>

@@ -45,6 +45,9 @@ func TestMarkdownEndpointsAndNegotiation(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "text/markdown") {
 		t.Fatalf("GET /products/chatgpt-plus.md status=%d ct=%s", rec.Code, rec.Header().Get("Content-Type"))
 	}
+	if link := rec.Header().Get("Link"); link != `<https://price.ljhboard.cn/products/chatgpt-plus/>; rel="canonical"` {
+		t.Fatalf("unexpected product markdown canonical Link header: %q", link)
+	}
 	if !be.lastQuery.InStockOnly || be.lastQuery.IncludeAnomaly {
 		t.Fatalf("expected default in_stock=true include_anomaly=false, got %+v", be.lastQuery)
 	}

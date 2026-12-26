@@ -19,6 +19,7 @@ type Backend interface {
 	Ping(ctx context.Context) error
 	ListProducts(ctx context.Context) ([]domain.ProductSummary, error)
 	ListProductOffers(ctx context.Context, filter OfferQuery) ([]domain.Offer, error)
+	GetOffer(ctx context.Context, id int64) (*domain.Offer, error)
 	GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error)
 	ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error)
 	VerifyOffer(ctx context.Context, offerID int64) (*domain.VerifyResult, error)
@@ -71,6 +72,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("GET /api/v1/products", s.handleProducts)
 	s.mux.HandleFunc("GET /api/v1/products/{slug}/offers", s.handleProductOffers)
+	s.mux.HandleFunc("GET /api/v1/offers/{id}", s.handleOfferDetail)
 	s.mux.HandleFunc("GET /api/v1/offers/{id}/history", s.handleOfferHistory)
 	s.mux.HandleFunc("POST /api/v1/offers/{id}/verify", s.handleOfferVerify)
 	s.mux.HandleFunc("GET /atom.xml", s.handleAtom)
@@ -158,6 +160,34 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 		page["next_after_id"] = offers[len(offers)-1].ID
 	}
 	writeJSON(w, http.StatusOK, page)
+}
+
+func (s *Server) handleOfferDetail(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid offer id"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	offer, err := s.backend.GetOffer(ctx, id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to load offer"})
+		return
+	}
+	if offer == nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": "offer not found"})
+		return
+	}
+	history, err := s.backend.GetOfferHistory(ctx, id, 30)
+	if err != nil || history == nil {
+		history = []domain.HistoryPoint{}
+	}
+	w.Header().Set("Cache-Control", "public, max-age=15")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"offer":   offer,
+		"history": history,
+	})
 }
 
 func (s *Server) handleOfferHistory(w http.ResponseWriter, r *http.Request) {
@@ -298,16 +328,17 @@ func (s *Server) handleLLMs(w http.ResponseWriter, r *http.Request) {
 > Real-time AI subscription price comparison across verified public non-WAF stores (ChatGPT, Claude, Cursor, Gemini, Grok, Perplexity). Read-only price index; no checkout or credential storage.
 
 ## Markdown Views (AI / Agent Friendly)
-- Send `+"`Accept: text/markdown`"+` on %s/ (or open %s/index.md) for a live Markdown summary and top in-stock quotes.
+- Send `+"`Accept: text/markdown`"+` on %s/ or %s/products/{slug}/ (or open %s/index.md) for a live Markdown summary and top in-stock quotes.
 - Per-product live Markdown tables: %s/products/{slug}.md (slugs: chatgpt-plus, chatgpt-pro, claude-pro, claude-max, cursor-pro, gemini-pro, grok-premium, perplexity-pro).
 
 ## Public Endpoints
 - GET %s/api/v1/products — Canonical product summaries, official USD anchors, lowest & median CNY in-stock prices.
 - GET %s/api/v1/products/{slug}/offers?in_stock=true&delivery_type=all&include_anomaly=false — Filtered comparable offers.
+- GET %s/api/v1/offers/{id} — Single offer detail with 30-day price & stock history.
 - GET %s/api/v1/offers/{id}/history?days=30 — Recorded price and stock change events.
 - POST %s/api/v1/offers/{id}/verify — On-demand single-SKU live verification (60s cooldown, 2.5s timeout, rate limited).
 - GET %s/atom.xml — Recent price drops and restocks (Atom 1.0).
-`, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL)
+`, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")

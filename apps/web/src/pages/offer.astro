@@ -1,0 +1,13 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { OfferDetail } from "../components/OfferDetail";
+---
+
+<BaseLayout
+  title="报价详情与近 30 天价格走势 — PriceTape"
+  description="查看第三方 AI 订阅单条报价详情、质保与风险标注、近 30 天价格库存走势，并支持下单前一键核验库存。"
+  canonicalPath="/offer/"
+  noindex={true}
+>
+  <OfferDetail client:load />
+</BaseLayout>

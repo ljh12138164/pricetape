@@ -27,6 +27,7 @@ import {
 } from "../lib/api";
 import { filterOffers, matchesDelivery, minimumCny } from "../lib/offerFilters";
 import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclaimer";
+import { PRODUCT_SEO_BY_SLUG, PRODUCT_SEO_LIST } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
 import { DELIVERY_OPTIONS, INITIAL_FILTERS, QuoteFilters } from "./QuoteFilters";
 import { ThemeToggle } from "./ThemeToggle";
@@ -74,9 +75,9 @@ interface HistoryCacheState {
   points: HistoryPoint[];
 }
 
-export function PriceBoard() {
+export function PriceBoard({ initialSlug = "chatgpt-plus" }: { initialSlug?: string } = {}) {
   const [products, setProducts] = useState<ProductSummary[]>(DEFAULT_PRODUCTS);
-  const [activeSlug, setActiveSlug] = useState<string>("chatgpt-plus");
+  const [activeSlug, setActiveSlug] = useState<string>(initialSlug);
   const [rawOffers, setRawOffers] = useState<Offer[]>([]);
   const [loadingOffers, setLoadingOffers] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -290,6 +291,11 @@ export function PriceBoard() {
       setRawOffers([]);
       setActiveSlug(slug);
       updateFilters({ deliveryType: "all", shop: "all", region: "all", multiplier: "all" });
+      if (typeof window !== "undefined" && window.location.pathname.startsWith("/products/")) {
+        window.history.replaceState(null, "", `/products/${slug}/`);
+        const seo = PRODUCT_SEO_BY_SLUG[slug];
+        if (seo) document.title = seo.title;
+      }
     }
   };
 
@@ -312,13 +318,17 @@ export function PriceBoard() {
           <ul className="pt-brand-list">
             {trackSummaries.map(({ track, lowest, inStock, shops }) => {
               const active = track.key === activeTrack.key;
+              const targetSlug = track.slugs[0];
               return (
                 <li key={track.key}>
-                  <button
-                    type="button"
+                  <a
+                    href={`/products/${targetSlug}/`}
                     className={`pt-brand-row ${active ? "active" : ""}`}
-                    onClick={() => {
-                      if (!active) selectBrand(track.slugs[0]);
+                    aria-current={active ? "page" : undefined}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      if (!active) selectBrand(targetSlug);
                     }}
                   >
                     <span className="pt-brand-row-left">
@@ -338,7 +348,7 @@ export function PriceBoard() {
                         <span className="tabular">{inStock}</span> 在售
                       </span>
                     </span>
-                  </button>
+                  </a>
                 </li>
               );
             })}
@@ -435,16 +445,20 @@ export function PriceBoard() {
                         const p = products.find((x) => x.slug === slug);
                         if (!p) return null;
                         return (
-                          <button
+                          <a
                             key={slug}
-                            type="button"
+                            href={`/products/${slug}/`}
                             role="tab"
                             aria-selected={slug === activeSlug}
                             className={`pt-subtier-btn ${slug === activeSlug ? "active" : ""}`}
-                            onClick={() => selectBrand(slug)}
+                            onClick={(e) => {
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                              e.preventDefault();
+                              selectBrand(slug);
+                            }}
                           >
                             {p.display_name.replace(/^(ChatGPT|Claude)\s+/i, "")}
-                          </button>
+                          </a>
                         );
                       })}
                     </div>
@@ -668,10 +682,12 @@ export function PriceBoard() {
 
                               <td>
                                 <div className="pt-title-main">
-                                  {offer.title}
-                                  {offer.variant_name && (
-                                    <span className="pt-variant-sep"> · {offer.variant_name}</span>
-                                  )}
+                                  <a className="pt-title-link" href={`/offer/?id=${offer.id}`}>
+                                    {offer.title}
+                                    {offer.variant_name && (
+                                      <span className="pt-variant-sep"> · {offer.variant_name}</span>
+                                    )}
+                                  </a>
                                 </div>
                                 <div className="pt-tags">
                                   <span className={`pt-tag ${isDirect ? "teal" : ""}`}>
@@ -802,8 +818,17 @@ export function PriceBoard() {
           </section>
 
           <footer className="pt-footer">
-            <div>
-              价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（汇率按 1 USD ≈ ¥{USD_CNY_EST} 估算）。
+            <div className="pt-footer-left">
+              <span>
+                价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（汇率按 1 USD ≈ ¥{USD_CNY_EST} 估算）。
+              </span>
+              <nav className="pt-footer-products" aria-label="热门比价专区">
+                {PRODUCT_SEO_LIST.map((p) => (
+                  <a key={p.slug} href={`/products/${p.slug}/`}>
+                    {p.displayName}
+                  </a>
+                ))}
+              </nav>
             </div>
             <div className="mono">price.ljhboard.cn</div>
           </footer>

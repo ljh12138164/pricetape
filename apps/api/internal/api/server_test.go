@@ -26,6 +26,12 @@ func (s *stubBackend) ListProductOffers(_ context.Context, q OfferQuery) ([]doma
 	s.lastQuery = q
 	return []domain.Offer{{ID: 1, ProductSlug: q.ProductSlug, Price: 99, Currency: "CNY", InStock: true}}, nil
 }
+func (s *stubBackend) GetOffer(_ context.Context, id int64) (*domain.Offer, error) {
+	if id != 1 {
+		return nil, nil
+	}
+	return &domain.Offer{ID: 1, ProductSlug: "chatgpt-plus", ShopName: "测试铺", Title: "ChatGPT Plus 代充", Price: 99, Currency: "CNY", InStock: true}, nil
+}
 func (s *stubBackend) GetOfferHistory(context.Context, int64, int) ([]domain.HistoryPoint, error) {
 	return []domain.HistoryPoint{{Price: 99, Currency: "CNY", InStock: true, EventType: "initial", RecordedAt: time.Now()}}, nil
 }
@@ -104,6 +110,23 @@ func TestAPIEndpointsAndRateLimit(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &prodResp); err != nil || len(prodResp.Products) != 1 {
 		t.Fatalf("products JSON err=%v len=%d", err, len(prodResp.Products))
+	}
+
+	// /api/v1/offers/{id} detail + 404 + 400
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/offers/1", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ChatGPT Plus 代充"`) {
+		t.Fatalf("offer detail status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/offers/999", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing offer status=%d, want 404", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/offers/bad", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid offer id status=%d, want 400", rec.Code)
 	}
 }
 
