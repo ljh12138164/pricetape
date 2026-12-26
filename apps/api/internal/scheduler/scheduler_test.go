@@ -56,6 +56,40 @@ func TestCollectReportsDistinctMatchedOffers(t *testing.T) {
 	}
 }
 
+func TestEmptyCatalogBacksOffAndKeepsFreshOffer(t *testing.T) {
+	body := `[{"id":"1","name":"Claude Max","price":720,"stock":3,"url":"https://shop.example/1"}]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+
+	ctx := context.Background()
+	store := db.NewMemStore()
+	if err := store.SyncCatalog(ctx, config.CatalogFile{
+		Sources: []config.SourceSeed{{Token: "test", Enabled: true, Platform: "merchant-json", BaseURL: srv.URL}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reg := connectors.NewRegistry(connectors.NewTestClient(srv.Client()))
+	s := New(store, reg, Options{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if ok, failed := s.RunAllOnce(ctx); ok != 1 || failed != 0 {
+		t.Fatalf("seed pass ok=%d failed=%d", ok, failed)
+	}
+
+	body = "[]"
+	if ok, failed := s.RunAllOnce(ctx); ok != 0 || failed != 1 {
+		t.Fatalf("empty pass ok=%d failed=%d", ok, failed)
+	}
+	if ok, failed := s.RunAllOnce(ctx); ok != 0 || failed != 0 {
+		t.Fatalf("empty catalog was retried during cooldown: ok=%d failed=%d", ok, failed)
+	}
+	offers, err := store.ListProductOffers(ctx, db.OfferFilter{ProductSlug: "claude-max", InStockOnly: true})
+	if err != nil || len(offers) != 1 {
+		t.Fatalf("fresh offers=%d err=%v", len(offers), err)
+	}
+}
+
 func TestManualCollectionRespectsFailureBackoff(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -79,7 +113,7 @@ func TestManualCollectionRespectsFailureBackoff(t *testing.T) {
 	}
 }
 
-func TestSchedulerFailureDeactivatesStaleOfferAndRecomputesAnomalies(t *testing.T) {
+func TestSchedulerFailurePreservesOfferWithinGrace(t *testing.T) {
 	failNow := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if failNow {
@@ -105,15 +139,13 @@ func TestSchedulerFailureDeactivatesStaleOfferAndRecomputesAnomalies(t *testing.
 		t.Fatalf("seed pass ok=%d failed=%d", ok, failed)
 	}
 
-	// Simulate 2 prior failures plus stale observation, then fail once more through Scheduler.
+	// Fail a third time before the grace window ends.
 	failNow = true
 	for i := 0; i < db.StaleFailureThreshold-1; i++ {
 		if _, err := store.RecordShopFailure(ctx, "s1", "http 403", time.Now().Add(-time.Minute), 10); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Backdate via a direct store round-trip by checking RecordShopFailure after grace elapsed:
-	// since MemStore keeps LastObservedAt=now above, verify Scheduler calls RecordShopFailure cleanly.
 	if ok, failed := s.RunAllOnce(ctx); ok != 0 || failed != 1 {
 		t.Fatalf("failure pass ok=%d failed=%d, want 0, 1", ok, failed)
 	}

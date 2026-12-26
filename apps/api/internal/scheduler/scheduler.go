@@ -78,6 +78,10 @@ func (s *Scheduler) RunAllOnce(ctx context.Context) (okCount, errCount int) {
 }
 
 func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int) {
+	// Expiration must not wait for the next upstream retry.
+	if err := s.store.ExpireStaleOffers(ctx); err != nil {
+		s.logger.Warn("expire stale offers failed", "err", err)
+	}
 	shops, err := s.store.ListDueShops(ctx, all)
 	if err != nil {
 		s.logger.Error("list due shops failed", "err", err)
@@ -145,6 +149,10 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 	} else {
 		err = errors.New("unsupported shop platform")
 	}
+	// An empty feed cannot establish freshness for previously collected offers.
+	if err == nil && len(rawItems) == 0 && sh.LastCollectedAt != nil {
+		err = errors.New("upstream returned an empty catalog")
+	}
 	durMs := int(time.Since(start).Milliseconds())
 	if err != nil {
 		nextAt := NextFailureCollectAt(time.Now(), sh.ConsecutiveFails+1, errors.Is(err, connectors.ErrWAFOrRateLimited))
@@ -156,7 +164,7 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 			"shop", sh.Token, "platform", sh.Platform, "fails", sh.ConsecutiveFails+1,
 			"deactivated_products", len(affected),
 			"next_at", nextAt.Format(time.RFC3339), "err", err)
-		return affected, err
+		return nil, err
 	}
 
 	inputs, stats := MatchOffers(rawItems)

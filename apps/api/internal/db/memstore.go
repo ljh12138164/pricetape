@@ -15,14 +15,14 @@ import (
 // MemStore is a thread-safe in-memory Repository for local dev previews (DATABASE_URL=memory)
 // when Docker/PostgreSQL is unavailable. Production always uses PostgreSQL 18.
 type MemStore struct {
-	mu           sync.RWMutex
-	products     map[string]config.ProductSeed
-	shops        map[string]domain.Shop
-	offers       map[int64]*memOffer
-	offerByKey   map[string]int64
-	history      map[int64][]memHistory
-	nextOfferID  int64
-	nextHistID   int64
+	mu          sync.RWMutex
+	products    map[string]config.ProductSeed
+	shops       map[string]domain.Shop
+	offers      map[int64]*memOffer
+	offerByKey  map[string]int64
+	history     map[int64][]memHistory
+	nextOfferID int64
+	nextHistID  int64
 }
 
 type memOffer struct {
@@ -47,9 +47,9 @@ func NewMemStore() *MemStore {
 	}
 }
 
-func (m *MemStore) Close()                                        {}
-func (m *MemStore) Ping(context.Context) error                    { return nil }
-func (m *MemStore) Migrate(context.Context, string) error         { return nil }
+func (m *MemStore) Close()                                {}
+func (m *MemStore) Ping(context.Context) error            { return nil }
+func (m *MemStore) Migrate(context.Context, string) error { return nil }
 
 func (m *MemStore) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
 	m.mu.Lock()
@@ -91,14 +91,8 @@ func (m *MemStore) SyncCatalog(ctx context.Context, cat config.CatalogFile) erro
 			affectedSet[rec.offer.ProductSlug] = struct{}{}
 		}
 	}
+	m.recomputeAnomaliesLocked(affectedSet)
 	m.mu.Unlock()
-	if len(affectedSet) > 0 {
-		affected := make([]string, 0, len(affectedSet))
-		for slug := range affectedSet {
-			affected = append(affected, slug)
-		}
-		return m.RecomputeAnomalies(ctx, affected)
-	}
 	return nil
 }
 
@@ -286,33 +280,52 @@ func (m *MemStore) RecordShopFailure(_ context.Context, token string, errMsg str
 	sh.NextCollectAt = nextCollectAt
 	m.shops[token] = sh
 
-	var affected []string
-	if sh.ConsecutiveFails >= StaleFailureThreshold {
-		cutoff := time.Now().Add(-StaleOfferGrace)
-		affectedSet := make(map[string]struct{})
-		for _, rec := range m.offers {
-			if rec.offer.ShopToken == token && rec.isActive && !freshTime(rec.offer).After(cutoff) {
-				rec.isActive = false
-				affectedSet[rec.offer.ProductSlug] = struct{}{}
-			}
+	return m.expireStaleLocked(token), nil
+}
+
+func (m *MemStore) ExpireStaleOffers(_ context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.expireStaleLocked("")
+	return nil
+}
+
+func (m *MemStore) expireStaleLocked(token string) []string {
+	cutoff := time.Now().Add(-StaleOfferGrace)
+	affected := make(map[string]struct{})
+	for _, rec := range m.offers {
+		sh := m.shops[rec.offer.ShopToken]
+		if !rec.isActive || !sh.Enabled || sh.ConsecutiveFails < StaleFailureThreshold || (token != "" && sh.Token != token) {
+			continue
 		}
-		for slug := range affectedSet {
-			affected = append(affected, slug)
+		if !freshTime(rec.offer).After(cutoff) {
+			rec.isActive = false
+			affected[rec.offer.ProductSlug] = struct{}{}
 		}
 	}
-	return affected, nil
+	m.recomputeAnomaliesLocked(affected)
+	var slugs []string
+	for slug := range affected {
+		slugs = append(slugs, slug)
+	}
+	return slugs
 }
 
 func (m *MemStore) RecomputeAnomalies(_ context.Context, productSlugs []string) error {
-	if len(productSlugs) == 0 {
-		return nil
-	}
 	slugSet := make(map[string]struct{}, len(productSlugs))
 	for _, s := range productSlugs {
 		slugSet[s] = struct{}{}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.recomputeAnomaliesLocked(slugSet)
+	return nil
+}
+
+func (m *MemStore) recomputeAnomaliesLocked(slugSet map[string]struct{}) {
+	if len(slugSet) == 0 {
+		return
+	}
 	var cands []domain.AnomalyCandidate
 	for _, rec := range m.offers {
 		if !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) {
@@ -339,7 +352,6 @@ func (m *MemStore) RecomputeAnomalies(_ context.Context, productSlugs []string) 
 			rec.offer.AnomalyReason = mark.Reason
 		}
 	}
-	return nil
 }
 
 func (m *MemStore) ListProducts(_ context.Context) ([]domain.ProductSummary, error) {

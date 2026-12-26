@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -22,6 +23,7 @@ type Repository interface {
 	Ping(ctx context.Context) error
 	Migrate(ctx context.Context, migrationsDir string) error
 	SyncCatalog(ctx context.Context, cat config.CatalogFile) error
+	ExpireStaleOffers(ctx context.Context) error
 	ListDueShops(ctx context.Context, all bool) ([]domain.Shop, error)
 	UpsertShopOffers(
 		ctx context.Context,
@@ -184,19 +186,16 @@ func (s *Store) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
 		return err
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
 	if len(seenAffected) > 0 {
 		affected := make([]string, 0, len(seenAffected))
 		for slug := range seenAffected {
 			affected = append(affected, slug)
 		}
-		if err := s.RecomputeAnomalies(ctx, affected); err != nil {
+		if err := recomputeAnomaliesTx(ctx, tx, affected); err != nil {
 			return fmt.Errorf("recompute anomalies after disabling shops: %w", err)
 		}
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 func (s *Store) ListDueShops(ctx context.Context, all bool) ([]domain.Shop, error) {
@@ -481,38 +480,6 @@ func (s *Store) RecordShopFailure(ctx context.Context, token string, errMsg stri
 		return nil, err
 	}
 
-	var affected []string
-	if newFails >= StaleFailureThreshold {
-		cutoff := time.Now().Add(-StaleOfferGrace)
-		rows, err := tx.Query(ctx, `
-			UPDATE offers SET is_active = FALSE
-			WHERE shop_token = $1
-			  AND is_active = TRUE
-			  AND GREATEST(last_observed_at, COALESCE(last_verified_at, last_observed_at)) <= $2
-			RETURNING product_slug`,
-			token, cutoff,
-		)
-		if err != nil {
-			return nil, err
-		}
-		seen := make(map[string]struct{})
-		for rows.Next() {
-			var slug string
-			if err := rows.Scan(&slug); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			seen[slug] = struct{}{}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		for slug := range seen {
-			affected = append(affected, slug)
-		}
-	}
-
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO collect_runs (shop_token, status, duration_ms, error_message)
 		VALUES ($1, 'error', $2, $3)`,
@@ -523,15 +490,90 @@ func (s *Store) RecordShopFailure(ctx context.Context, token string, errMsg stri
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return affected, nil
+	// Keep the failure and cooldown even if price recomputation must be retried.
+	if newFails < StaleFailureThreshold {
+		return nil, nil
+	}
+	return s.expireStaleOffers(ctx, token)
+}
+
+func (s *Store) ExpireStaleOffers(ctx context.Context) error {
+	_, err := s.expireStaleOffers(ctx, "")
+	return err
+}
+
+func (s *Store) expireStaleOffers(ctx context.Context, token string) ([]string, error) {
+	const stale = `o.shop_token = s.token AND s.enabled AND o.is_active
+		AND s.consecutive_fails >= $1
+		AND GREATEST(o.last_observed_at, o.last_verified_at) <= $2`
+	cutoff := time.Now().Add(-StaleOfferGrace)
+	rows, err := s.pool.Query(ctx, `
+		SELECT o.shop_token, array_agg(DISTINCT o.product_slug)
+		FROM offers o, shops s WHERE `+stale+` AND ($3 = '' OR o.shop_token = $3)
+		GROUP BY o.shop_token`, StaleFailureThreshold, cutoff, token)
+	if err != nil {
+		return nil, err
+	}
+	type expiredShop struct {
+		Token    string
+		Products []string
+	}
+	shops, err := pgx.CollectRows(rows, pgx.RowToStructByPos[expiredShop])
+	if err != nil {
+		return nil, err
+	}
+	var affected []string
+	var failures error
+	for _, sh := range shops {
+		var changed bool
+		// Recheck after locking. A refresh or single-item verification may have won the race.
+		err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if err := lockProducts(ctx, tx, sh.Products); err != nil {
+				return err
+			}
+			tag, err := tx.Exec(ctx, `
+				UPDATE offers o SET is_active = FALSE FROM shops s
+				WHERE `+stale+` AND o.shop_token = $3 AND o.product_slug = ANY($4)`,
+				StaleFailureThreshold, cutoff, sh.Token, sh.Products)
+			if err != nil || tag.RowsAffected() == 0 {
+				return err
+			}
+			changed = true
+			return recomputeAnomaliesTx(ctx, tx, sh.Products)
+		})
+		if err != nil {
+			failures = errors.Join(failures, fmt.Errorf("expire %s: %w", sh.Token, err))
+			continue
+		}
+		if changed {
+			affected = append(affected, sh.Products...)
+		}
+	}
+	return affected, failures
+}
+
+// Lock only overlapping price groups, always in slug order, before reading medians.
+func lockProducts(ctx context.Context, tx pgx.Tx, slugs []string) error {
+	_, err := tx.Exec(ctx, `SELECT slug FROM products WHERE slug = ANY($1) ORDER BY slug FOR NO KEY UPDATE`, slugs)
+	return err
 }
 
 func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) error {
 	if len(productSlugs) == 0 {
 		return nil
 	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT o.id, o.product_slug, o.delivery_type, o.title, o.variant_name, o.price::double precision, o.currency, o.in_stock
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := lockProducts(ctx, tx, productSlugs); err != nil {
+			return err
+		}
+		return recomputeAnomaliesTx(ctx, tx, productSlugs)
+	})
+}
+
+func recomputeAnomaliesTx(ctx context.Context, tx pgx.Tx, productSlugs []string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT o.id, o.product_slug, o.delivery_type, o.title, o.variant_name, o.price::double precision, o.currency, o.in_stock,
+		       o.is_anomaly, o.anomaly_reason
 		FROM offers o
 		JOIN shops s ON s.token = o.shop_token
 		WHERE o.is_active = TRUE AND s.enabled = TRUE AND o.product_slug = ANY($1)
@@ -544,27 +586,26 @@ func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) e
 	defer rows.Close()
 
 	var cands []domain.AnomalyCandidate
+	var previous []domain.AnomalyMark
 	for rows.Next() {
 		var c domain.AnomalyCandidate
-		if err := rows.Scan(&c.ID, &c.ProductSlug, &c.DeliveryType, &c.Title, &c.VariantName, &c.Price, &c.Currency, &c.InStock); err != nil {
+		var old domain.AnomalyMark
+		if err := rows.Scan(&c.ID, &c.ProductSlug, &c.DeliveryType, &c.Title, &c.VariantName, &c.Price, &c.Currency, &c.InStock, &old.IsAnomaly, &old.Reason); err != nil {
 			return err
 		}
 		cands = append(cands, c)
+		previous = append(previous, old)
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	marks := domain.EvaluateAnomalies(cands)
 
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	// Overlapping shop refreshes must lock offers in the same order.
-	for _, c := range cands {
+	for i, c := range cands {
 		m := marks[c.ID]
+		if previous[i] == m {
+			continue
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE offers SET is_anomaly = $2, anomaly_reason = $3
 			WHERE id = $1 AND (is_anomaly IS DISTINCT FROM $2 OR anomaly_reason IS DISTINCT FROM $3)`,
@@ -573,7 +614,7 @@ func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) e
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 func (s *Store) ListProducts(ctx context.Context) ([]domain.ProductSummary, error) {

@@ -260,3 +260,54 @@ func TestRecordShopFailurePreservesLastCollectedAndDeactivatesStaleOffers(t *tes
 		t.Fatalf("expected reactivated fresh offer to stay active, got %+v err=%v", offers, err)
 	}
 }
+
+func TestExpiryDuringBackoffRecomputesMedianAndKeepsVerifiedOffers(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemStore()
+	if err := repo.SyncCatalog(ctx, config.CatalogFile{
+		Products: []config.ProductSeed{{Slug: "claude-max"}},
+		Sources:  []config.SourceSeed{{Token: "down", Enabled: true}, {Token: "up", Enabled: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	retry := time.Now().Add(4 * time.Hour)
+	schedule := func(bool, bool) (string, time.Time) { return domain.TierWarm, retry }
+	for token, prices := range map[string][]float64{"down": {30, 100}, "up": {30, 100}} {
+		var inputs []UpsertOfferInput
+		for i, price := range prices {
+			inputs = append(inputs, UpsertOfferInput{
+				SourceKey: strconv.Itoa(i), ProductSlug: "claude-max", DeliveryType: domain.DeliveryDirectRecharge,
+				Price: price, Currency: "CNY", InStock: true,
+			})
+		}
+		if _, err := repo.UpsertShopOffers(ctx, domain.Shop{Token: token}, "", len(inputs), inputs, schedule, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < StaleFailureThreshold; i++ {
+		if _, err := repo.RecordShopFailure(ctx, "down", "timeout", retry, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	for _, rec := range repo.offers {
+		rec.offer.LastObservedAt = now.Add(-StaleOfferGrace - time.Minute)
+		if rec.offer.ShopToken == "down" && rec.offer.Price == 100 {
+			rec.offer.LastVerifiedAt = &now
+		}
+	}
+	if err := repo.ExpireStaleOffers(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.ListProducts(ctx)
+	if err != nil || len(got) != 1 || got[0].LowestPriceCNY == nil || *got[0].LowestPriceCNY != 100 || got[0].AnomalyCount != 1 {
+		t.Fatalf("expected one low outlier after 30,30,100,100 became 30,100,100: %+v err=%v", got, err)
+	}
+	if shop := repo.shops["down"]; shop.ConsecutiveFails != StaleFailureThreshold || !shop.NextCollectAt.Equal(retry) {
+		t.Fatalf("expiry changed upstream backoff: %+v", shop)
+	}
+	all, err := repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "claude-max", IncludeAnomaly: true})
+	if err != nil || len(all) != 3 {
+		t.Fatalf("verification and healthy shops must survive: %+v err=%v", all, err)
+	}
+}
