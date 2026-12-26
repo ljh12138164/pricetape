@@ -504,7 +504,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    <span className="pt-fresh-inline">{formatRelativeTime(activeProduct.latest_observed_at)}</span>
+                    <span className="pt-fresh-inline" suppressHydrationWarning>
+                      {formatRelativeTime(activeProduct.latest_observed_at)}
+                    </span>
                     <span className="pt-sub-long">更新</span>
                   </span>
                 </div>
@@ -683,7 +685,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                 {offer.last_verified_at && (
                                   <div className="pt-verified-seal">
                                     <ShieldCheck size={11} strokeWidth={2} />
-                                    已查 {formatRelativeTime(offer.last_verified_at)}
+                                    已查 <span suppressHydrationWarning>{formatRelativeTime(offer.last_verified_at)}</span>
                                   </div>
                                 )}
                                 {offer.is_anomaly && <span className="pt-tag warn">异常</span>}
@@ -735,7 +737,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                 <div className="pt-shop-inline-meta">
                                   <span>{PLATFORM_LABELS[offer.platform] || offer.platform}</span>
                                   <span>·</span>
-                                  <span className="tabular">{formatRelativeTime(freshIso)}</span>
+                                  <span className="tabular" suppressHydrationWarning>{formatRelativeTime(freshIso)}</span>
                                 </div>
                               </td>
 

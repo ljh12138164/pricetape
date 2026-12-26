@@ -38,10 +38,13 @@ type OfferQuery struct {
 }
 
 type Server struct {
-	backend       Backend
-	publicSiteURL string
-	limiter       *ipRateLimiter
-	mux           *http.ServeMux
+	backend          Backend
+	publicSiteURL    string
+	limiter          *ipRateLimiter
+	mux              *http.ServeMux
+	productsMu       sync.Mutex
+	productsCache    []domain.ProductSummary
+	productsCacheExp time.Time
 }
 
 func NewServer(backend Backend, publicSiteURL string, verifyRatePerMin int) *Server {
@@ -92,16 +95,44 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "time": time.Now().UTC().Format(time.RFC3339)})
 }
 
-func (s *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
+func (s *Server) listProductsCached(ctx context.Context) ([]domain.ProductSummary, error) {
+	now := time.Now()
+	s.productsMu.Lock()
+	if s.productsCache != nil && now.Before(s.productsCacheExp) {
+		cached := s.productsCache
+		s.productsMu.Unlock()
+		return cached, nil
+	}
+	s.productsMu.Unlock()
+
 	items, err := s.backend.ListProducts(ctx)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to load products"})
-		return
+		return nil, err
 	}
 	if items == nil {
 		items = []domain.ProductSummary{}
+	}
+	s.productsMu.Lock()
+	s.productsCache = items
+	s.productsCacheExp = time.Now().Add(15 * time.Second)
+	s.productsMu.Unlock()
+	return items, nil
+}
+
+func (s *Server) invalidateProductsCache() {
+	s.productsMu.Lock()
+	s.productsCache = nil
+	s.productsCacheExp = time.Time{}
+	s.productsMu.Unlock()
+}
+
+func (s *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	items, err := s.listProductsCached(ctx)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to load products"})
+		return
 	}
 	w.Header().Set("Cache-Control", "public, max-age=15")
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -118,7 +149,7 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 || limit > 1000 {
 		limit = 100
 	}
 	filter := OfferQuery{
@@ -243,6 +274,9 @@ func (s *Server) handleOfferVerify(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "offer not found"})
 		return
 	}
+	if res.Changed {
+		s.invalidateProductsCache()
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, res)
 }
@@ -323,22 +357,36 @@ func (s *Server) handleAtom(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLLMs(w http.ResponseWriter, r *http.Request) {
-	body := fmt.Sprintf(`# PriceTape (%s)
+	u := s.publicSiteURL
+	body := fmt.Sprintf(`# PriceTape
 
 > Real-time AI subscription price comparison across verified public non-WAF stores (ChatGPT, Claude, Cursor, Gemini, Grok, Perplexity). Read-only price index; no checkout or credential storage.
 
-## Markdown Views (AI / Agent Friendly)
-- Send `+"`Accept: text/markdown`"+` on %s/ or %s/products/{slug}/ (or open %s/index.md) for a live Markdown summary and top in-stock quotes.
-- Per-product live Markdown tables: %s/products/{slug}.md (slugs: chatgpt-plus, chatgpt-pro, claude-pro, claude-max, cursor-pro, gemini-pro, grok-premium, perplexity-pro).
+## Pages
+- [Home](%s/): Live AI subscription price comparison board.
+- [ChatGPT Plus](%s/products/chatgpt-plus/): ChatGPT Plus direct recharge, accounts, and shared seats.
+- [ChatGPT Pro](%s/products/chatgpt-pro/): ChatGPT Pro subscription offers.
+- [Claude Pro](%s/products/claude-pro/): Claude Pro subscription offers.
+- [Claude Max](%s/products/claude-max/): Claude Max 5x / 20x subscription offers.
+- [Cursor Pro](%s/products/cursor-pro/): Cursor Pro / Ultra subscription offers.
+- [Google AI Pro (Gemini)](%s/products/gemini-pro/): Gemini AI Pro / Ultra and family plans.
+- [SuperGrok / X Premium](%s/products/grok-premium/): SuperGrok and X Premium+ offers.
+- [Perplexity Pro](%s/products/perplexity-pro/): Perplexity Pro monthly and annual offers.
 
-## Public Endpoints
-- GET %s/api/v1/products — Canonical product summaries, official USD anchors, lowest & median CNY in-stock prices.
-- GET %s/api/v1/products/{slug}/offers?in_stock=true&delivery_type=all&include_anomaly=false — Filtered comparable offers.
-- GET %s/api/v1/offers/{id} — Single offer detail with 30-day price & stock history.
-- GET %s/api/v1/offers/{id}/history?days=30 — Recorded price and stock change events.
-- POST %s/api/v1/offers/{id}/verify — On-demand single-SKU live verification (60s cooldown, 2.5s timeout, rate limited).
-- GET %s/atom.xml — Recent price drops and restocks (Atom 1.0).
-`, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL)
+## Markdown Views
+- [Live Index Markdown](%s/index.md): Live Markdown summary and top in-stock quotes (also served on `+"`/`"+` and `+"`/products/{slug}/`"+` with `+"`Accept: text/markdown`"+`).
+- [ChatGPT Plus Markdown](%s/products/chatgpt-plus.md): Live in-stock Markdown table for ChatGPT Plus (same pattern for all slugs).
+- [Claude Max Markdown](%s/products/claude-max.md): Live in-stock Markdown table for Claude Max.
+- [Cursor Pro Markdown](%s/products/cursor-pro.md): Live in-stock Markdown table for Cursor Pro.
+
+## Public API & Feeds
+- [Products Summary JSON](%s/api/v1/products): Canonical product summaries, official USD anchors, lowest & median CNY in-stock prices.
+- [Product Offers JSON](%s/api/v1/products/chatgpt-plus/offers?in_stock=true&include_anomaly=false): Filtered comparable offers (`+"`/api/v1/products/{slug}/offers`"+`).
+- [Single Offer Detail JSON](%s/api/v1/offers/1): Single offer detail with 30-day price & stock history (`+"`/api/v1/offers/{id}`"+`).
+- [Price History JSON](%s/api/v1/offers/1/history?days=30): Recorded price and stock change events (`+"`/api/v1/offers/{id}/history`"+`).
+- [Atom 1.0 Feed](%s/atom.xml): Recent price drops and restocks.
+- `+"`POST %s/api/v1/offers/{id}/verify`"+`: On-demand single-SKU live verification (60s cooldown, 2.5s timeout, rate limited).
+`, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u, u)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")

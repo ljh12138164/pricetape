@@ -75,10 +75,12 @@ func TestMarkdownEndpointsAndNegotiation(t *testing.T) {
 		t.Fatalf("/api/v1/products with text/markdown should remain JSON: status=%d ct=%s", rec.Code, rec.Header().Get("Content-Type"))
 	}
 
-	// 6. /llms.txt documents Markdown endpoints
+	// 6. /llms.txt documents Markdown endpoints and uses spec-compliant Markdown links
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/llms.txt", nil))
-	if !strings.Contains(rec.Body.String(), "Accept: text/markdown") || !strings.Contains(rec.Body.String(), "/index.md") {
-		t.Fatalf("/llms.txt missing markdown documentation: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), "Accept: text/markdown") ||
+		!strings.Contains(rec.Body.String(), "](https://price.ljhboard.cn/index.md)") ||
+		!strings.Contains(rec.Body.String(), "](https://price.ljhboard.cn/products/chatgpt-plus/)") {
+		t.Fatalf("/llms.txt missing markdown documentation or links: %s", rec.Body.String())
 	}
 }

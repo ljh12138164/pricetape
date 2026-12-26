@@ -45,6 +45,7 @@ export default defineConfig({
   integrations: [react()],
   build: {
     assets: "_astro",
+    inlineStylesheets: "always",
   },
   vite: {
     plugins: [devBackendProxyPlugin()],

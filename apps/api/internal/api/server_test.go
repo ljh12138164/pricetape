@@ -14,11 +14,14 @@ import (
 )
 
 type stubBackend struct {
-	lastQuery OfferQuery
+	lastQuery     OfferQuery
+	productsCalls int
+	verifyChanged bool
 }
 
 func (s *stubBackend) Ping(context.Context) error { return nil }
 func (s *stubBackend) ListProducts(context.Context) ([]domain.ProductSummary, error) {
+	s.productsCalls++
 	low := 99.0
 	return []domain.ProductSummary{{Slug: "chatgpt-plus", DisplayName: "ChatGPT Plus", LowestPriceCNY: &low, InStockCount: 3}}, nil
 }
@@ -43,7 +46,7 @@ func (s *stubBackend) ListRecentFeedEvents(context.Context, int) ([]domain.FeedE
 	}}, nil
 }
 func (s *stubBackend) VerifyOffer(_ context.Context, id int64) (*domain.VerifyResult, error) {
-	return &domain.VerifyResult{Verified: true, Message: "ok", Offer: domain.Offer{ID: id, Price: 99}}, nil
+	return &domain.VerifyResult{Verified: true, Changed: s.verifyChanged, Message: "ok", Offer: domain.Offer{ID: id, Price: 99}}, nil
 }
 
 func TestAPIEndpointsAndRateLimit(t *testing.T) {
@@ -148,5 +151,34 @@ func TestOfferCursor(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("after_id=%s returned %d", value, rec.Code)
 		}
+	}
+}
+
+func TestProductsCacheAndVerifyInvalidation(t *testing.T) {
+	be := &stubBackend{verifyChanged: true}
+	h := NewServer(be, "https://price.ljhboard.cn", 5).Handler()
+
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/products", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("products status=%d", rec.Code)
+		}
+	}
+	if be.productsCalls != 1 {
+		t.Fatalf("expected cached ListProducts (1 call), got %d", be.productsCalls)
+	}
+
+	// A verify that changed price/stock invalidates the products cache immediately
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/offers/1/verify", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("verify status=%d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/products", nil))
+	if rec.Code != http.StatusOK || be.productsCalls != 2 {
+		t.Fatalf("expected cache invalidation after changed verify, calls=%d", be.productsCalls)
 	}
 }

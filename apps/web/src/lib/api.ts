@@ -106,7 +106,7 @@ export async function fetchAllOffers(slug: string, signal?: AbortSignal): Promis
   const offers: Offer[] = [];
   let after = 0;
   while (true) {
-    const page = await fetchOffers(slug, { include_anomaly: true, limit: 200, after_id: after }, signal);
+    const page = await fetchOffers(slug, { include_anomaly: true, limit: 500, after_id: after }, signal);
     offers.push(...page.offers);
     if (page.next_after_id == null || page.next_after_id <= after) return offers;
     after = page.next_after_id;

@@ -1,11 +1,13 @@
 ---
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/inter/700.css";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/600.css";
-import "@fontsource/jetbrains-mono/700.css";
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/inter/latin-700.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-700.css";
+import interLatin400Url from "@fontsource/inter/files/inter-latin-400-normal.woff2?url";
+import interLatin600Url from "@fontsource/inter/files/inter-latin-600-normal.woff2?url";
+import monoLatin400Url from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?url";
+import monoLatin700Url from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?url";
 import "../styles/global.css";
 
 interface Props {
@@ -44,6 +46,10 @@ const baiduVerify = (import.meta.env.BAIDU_SITE_VERIFICATION as string | undefin
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href={interLatin400Url} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={interLatin600Url} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={monoLatin400Url} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={monoLatin700Url} crossorigin />
     <link rel="alternate" type="application/atom+xml" title="PriceTape 降价与补货快讯" href="/atom.xml" />
     {noindex ? (
       <meta name="robots" content="noindex, nofollow" />
