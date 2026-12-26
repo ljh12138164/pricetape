@@ -100,6 +100,12 @@ class ReleasePackagingTest(unittest.TestCase):
                 else:
                     self.assertNotEqual(result.returncode, 0)
 
+    def test_compose_attaches_default_and_shared_pg_networks(self):
+        compose = (ROOT / 'deploy/compose.yaml').read_text(encoding='utf-8')
+        # rss-site_database is an internal-only Docker network; omitting default breaks host port binding and egress DNS.
+        self.assertIn('- default', compose)
+        self.assertIn('- shared-pg', compose)
+
 
 if __name__ == '__main__':
     unittest.main()

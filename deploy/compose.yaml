@@ -16,6 +16,7 @@ services:
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://price.ljhboard.cn}
       SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
     networks:
+      - default
       - shared-pg
     ports:
       - "127.0.0.1:18091:8091"
