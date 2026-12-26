@@ -1,0 +1,578 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T06:26:00Z",
+  "title": "Design System: PriceTape",
+  "extensions": {
+    "colorMeta": {
+      "utility-red": {
+        "role": "primary",
+        "displayName": "Utility Red",
+        "canonical": "#d80011",
+        "tonalRamp": [
+          "#450005",
+          "#6e0008",
+          "#96000c",
+          "#b8000e",
+          "#d80011",
+          "#f0444e",
+          "#f89da3",
+          "#fff1f2"
+        ]
+      },
+      "utility-red-hover": {
+        "role": "primary",
+        "displayName": "Utility Red Hover",
+        "canonical": "#b8000e",
+        "tonalRamp": [
+          "#3b0004",
+          "#5e0007",
+          "#82000a",
+          "#a1000c",
+          "#b8000e",
+          "#df3b46",
+          "#f4979d",
+          "#ffeff0"
+        ]
+      },
+      "utility-red-ink": {
+        "role": "primary",
+        "displayName": "Utility Red Ink",
+        "canonical": "#c4000f",
+        "tonalRamp": [
+          "#3f0005",
+          "#630008",
+          "#88000a",
+          "#a8000d",
+          "#c4000f",
+          "#e84853",
+          "#f6a1a7",
+          "#fff2f3"
+        ]
+      },
+      "utility-red-soft": {
+        "role": "primary",
+        "displayName": "Utility Red Soft",
+        "canonical": "#fff1f2",
+        "tonalRamp": [
+          "#4a1c1f",
+          "#733035",
+          "#9c484e",
+          "#c26970",
+          "#df969c",
+          "#f2c1c5",
+          "#fadde0",
+          "#fff1f2"
+        ]
+      },
+      "utility-red-border": {
+        "role": "primary",
+        "displayName": "Utility Red Border",
+        "canonical": "#f8b4ba",
+        "tonalRamp": [
+          "#4c161b",
+          "#76262d",
+          "#a13a43",
+          "#c95862",
+          "#e5818a",
+          "#f8b4ba",
+          "#fbd5d9",
+          "#fff2f3"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#1f2124",
+          "#3d4045",
+          "#61656c",
+          "#8a8f98",
+          "#b3b8c0",
+          "#d7dbe0",
+          "#eff1f3",
+          "#ffffff"
+        ]
+      },
+      "tray-neutral": {
+        "role": "neutral",
+        "displayName": "Tray Neutral",
+        "canonical": "#f2f2f2",
+        "tonalRamp": [
+          "#202020",
+          "#3d3d3d",
+          "#606060",
+          "#878787",
+          "#adadad",
+          "#d0d0d0",
+          "#e6e6e6",
+          "#f2f2f2"
+        ]
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "Surface Muted",
+        "canonical": "#f7f7f8",
+        "tonalRamp": [
+          "#1e1f22",
+          "#3a3c42",
+          "#5d6068",
+          "#848891",
+          "#adb1b9",
+          "#d1d4da",
+          "#eaecf0",
+          "#f7f7f8"
+        ]
+      },
+      "surface-hover": {
+        "role": "neutral",
+        "displayName": "Surface Hover",
+        "canonical": "#fafafa",
+        "tonalRamp": [
+          "#1f1f1f",
+          "#3d3d3d",
+          "#616161",
+          "#898989",
+          "#b0b0b0",
+          "#d4d4d4",
+          "#ededed",
+          "#fafafa"
+        ]
+      },
+      "surface-selected": {
+        "role": "primary",
+        "displayName": "Surface Selected",
+        "canonical": "#fff5f5",
+        "tonalRamp": [
+          "#4a1e1e",
+          "#743333",
+          "#9e4d4d",
+          "#c47171",
+          "#e19e9e",
+          "#f3c7c7",
+          "#fbe2e2",
+          "#fff5f5"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline Border",
+        "canonical": "#d6d6d6",
+        "tonalRamp": [
+          "#212121",
+          "#3e3e3e",
+          "#5e5e5e",
+          "#828282",
+          "#a8a8a8",
+          "#c4c4c4",
+          "#d6d6d6",
+          "#efefef"
+        ]
+      },
+      "hairline-subtle": {
+        "role": "neutral",
+        "displayName": "Hairline Subtle",
+        "canonical": "#e5e5e5",
+        "tonalRamp": [
+          "#212121",
+          "#404040",
+          "#636363",
+          "#8a8a8a",
+          "#b0b0b0",
+          "#cfcfcf",
+          "#e5e5e5",
+          "#f5f5f5"
+        ]
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#9ca3af",
+        "tonalRamp": [
+          "#1b1e23",
+          "#343942",
+          "#515865",
+          "#727b8b",
+          "#9ca3af",
+          "#bcc2cb",
+          "#dce0e5",
+          "#f3f4f6"
+        ]
+      },
+      "ink-black": {
+        "role": "neutral",
+        "displayName": "Ink Black",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#111111",
+          "#2b2b2b",
+          "#494949",
+          "#6b6b6b",
+          "#8f8f8f",
+          "#b5b5b5",
+          "#d9d9d9",
+          "#f2f2f2"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#4a4d52",
+        "tonalRamp": [
+          "#18191b",
+          "#303236",
+          "#4a4d52",
+          "#696d74",
+          "#8c9199",
+          "#b3b7be",
+          "#d7dae0",
+          "#f1f2f4"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#62666d",
+        "tonalRamp": [
+          "#1a1b1e",
+          "#34363b",
+          "#4c5056",
+          "#62666d",
+          "#848992",
+          "#acb1b9",
+          "#d4d7dc",
+          "#f0f1f4"
+        ]
+      },
+      "stock-green": {
+        "role": "secondary",
+        "displayName": "Stock Green",
+        "canonical": "#0e7a46",
+        "tonalRamp": [
+          "#052e19",
+          "#084929",
+          "#0b6238",
+          "#0e7a46",
+          "#239d62",
+          "#52be89",
+          "#9ae6c0",
+          "#ecfdf5"
+        ]
+      },
+      "stock-green-soft": {
+        "role": "secondary",
+        "displayName": "Stock Green Soft",
+        "canonical": "#ecfdf5",
+        "tonalRamp": [
+          "#0f3323",
+          "#1d523a",
+          "#307355",
+          "#4c9474",
+          "#72b698",
+          "#9fd3bc",
+          "#cbeadd",
+          "#ecfdf5"
+        ]
+      },
+      "stock-green-border": {
+        "role": "secondary",
+        "displayName": "Stock Green Border",
+        "canonical": "#9ae6c0",
+        "tonalRamp": [
+          "#0c3521",
+          "#165436",
+          "#25764f",
+          "#3d9a6d",
+          "#64bd92",
+          "#9ae6c0",
+          "#c9f3de",
+          "#ecfdf5"
+        ]
+      },
+      "flag-amber": {
+        "role": "secondary",
+        "displayName": "Flag Amber",
+        "canonical": "#9a5200",
+        "tonalRamp": [
+          "#3b1f00",
+          "#5c3100",
+          "#7b4200",
+          "#9a5200",
+          "#c47110",
+          "#e39c3d",
+          "#f6c963",
+          "#fffbeb"
+        ]
+      },
+      "flag-amber-soft": {
+        "role": "secondary",
+        "displayName": "Flag Amber Soft",
+        "canonical": "#fffbeb",
+        "tonalRamp": [
+          "#3d3012",
+          "#614e22",
+          "#876f37",
+          "#ad9352",
+          "#ceb678",
+          "#e5d3a3",
+          "#f5ead0",
+          "#fffbeb"
+        ]
+      },
+      "flag-amber-border": {
+        "role": "secondary",
+        "displayName": "Flag Amber Border",
+        "canonical": "#f6c963",
+        "tonalRamp": [
+          "#402c06",
+          "#66470d",
+          "#8d6418",
+          "#b58529",
+          "#d8a846",
+          "#f6c963",
+          "#fae1a3",
+          "#fffbeb"
+        ]
+      },
+      "soldout-crimson": {
+        "role": "secondary",
+        "displayName": "Sold-Out Crimson",
+        "canonical": "#b42318",
+        "tonalRamp": [
+          "#3f0b07",
+          "#63130d",
+          "#8a1b13",
+          "#b42318",
+          "#d6453a",
+          "#ea7a72",
+          "#f6b6b1",
+          "#fef2f2"
+        ]
+      },
+      "soldout-crimson-soft": {
+        "role": "secondary",
+        "displayName": "Sold-Out Crimson Soft",
+        "canonical": "#fef2f2",
+        "tonalRamp": [
+          "#471c1c",
+          "#6f2f2f",
+          "#984646",
+          "#bf6767",
+          "#dc9494",
+          "#efbebe",
+          "#f9dcdc",
+          "#fef2f2"
+        ]
+      },
+      "soldout-crimson-border": {
+        "role": "secondary",
+        "displayName": "Sold-Out Crimson Border",
+        "canonical": "#fecaca",
+        "tonalRamp": [
+          "#4c1515",
+          "#762424",
+          "#a13939",
+          "#ca5656",
+          "#e78080",
+          "#f8abab",
+          "#fecaca",
+          "#fef2f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "benchmark-hero": {
+        "displayName": "Benchmark Hero",
+        "purpose": "Lowest comparable CNY spot price in the active product summary strip."
+      },
+      "product-headline": {
+        "displayName": "Product Headline",
+        "purpose": "Primary H1 product title in the market benchmark strip."
+      },
+      "metric-value": {
+        "displayName": "Metric Value",
+        "purpose": "Direct-recharge lowest and spot median benchmark metrics."
+      },
+      "top-deal-price": {
+        "displayName": "Top-Deal Price",
+        "purpose": "Rank 1–3 tabular mono spot prices inside the quote ledger."
+      },
+      "row-price": {
+        "displayName": "Row Price",
+        "purpose": "Rank 4+ tabular mono spot prices inside the quote ledger."
+      },
+      "brand-wordmark": {
+        "displayName": "Brand Wordmark",
+        "purpose": "PriceTape wordmark in the sticky top command bar."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default document copy, neutral disclosures, and empty/error explanations."
+      },
+      "table-title": {
+        "displayName": "Table Title",
+        "purpose": "Vendor offer titles and shop names inside ruled quote rows."
+      },
+      "control-label": {
+        "displayName": "Control Label",
+        "purpose": "Module headers, delivery slice tabs, Radix selects, filter toggles, and buttons."
+      },
+      "micro-meta": {
+        "displayName": "Micro Meta",
+        "purpose": "11px minimum floor for column headers, utility tags, timestamps, and footnotes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover-float",
+        "value": "0 6px 18px rgba(17, 17, 17, 0.12)",
+        "purpose": "Floating Radix Select dropdown portals only (dark mode: 0 10px 26px rgba(0, 0, 0, 0.55))."
+      }
+    ],
+    "motion": [
+      {
+        "name": "reveal-history",
+        "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Exponential ease-out reveal for the inline 30-day history row."
+      },
+      {
+        "name": "hover-fast",
+        "value": "140ms ease",
+        "purpose": "Crisp mechanical hover transitions on rows, tabs, and utility buttons."
+      },
+      {
+        "name": "focus-fast",
+        "value": "150ms ease",
+        "purpose": "Border and surface transition on search inputs and header links."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-header",
+        "value": "1240px"
+      },
+      {
+        "name": "tablet-rail",
+        "value": "1080px"
+      },
+      {
+        "name": "mobile-sheet",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Top-Deal Primary Buy CTA",
+      "kind": "button",
+      "refersTo": "button-buy-top",
+      "description": "Solid Utility Red outbound buy trigger reserved exclusively for rank 1–3 in-stock offers.",
+      "html": "<a href=\"#\" class=\"ds-btn-top\">前往店铺<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 18 6-6-6-6\"/></svg></a>",
+      "css": ".ds-btn-top { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 27px; padding: 0 9px; border-radius: 2px; border: 1px solid #d80011; background: #d80011; color: #ffffff; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; } .ds-btn-top:hover { background: #b8000e; border-color: #b8000e; } .ds-btn-top:active { background: #96000c; } .ds-btn-top:focus-visible { outline: 2px solid #d80011; outline-offset: 1px; }"
+    },
+    {
+      "name": "Standard Outlined Buy CTA",
+      "kind": "button",
+      "refersTo": "button-buy-outline",
+      "description": "Crisp red-outlined buy trigger for rank 4+ rows that steps back visually and fills solid on hover.",
+      "html": "<a href=\"#\" class=\"ds-btn-outline\">前往店铺<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 18 6-6-6-6\"/></svg></a>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 27px; padding: 0 9px; border-radius: 2px; border: 1px solid #c4000f; background: #ffffff; color: #c4000f; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 140ms ease, color 140ms ease, border-color 140ms ease; } .ds-btn-outline:hover { background: #d80011; border-color: #d80011; color: #ffffff; } .ds-btn-outline:active { background: #b8000e; border-color: #b8000e; color: #ffffff; } .ds-btn-outline:focus-visible { outline: 2px solid #d80011; outline-offset: 1px; }"
+    },
+    {
+      "name": "Secondary Utility Action",
+      "kind": "button",
+      "refersTo": "button-action",
+      "description": "Compact hairline button for live stock verification and inline 30-day history expansion.",
+      "html": "<div class=\"ds-btn-group\"><button type=\"button\" class=\"ds-btn-util\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/></svg>核验库存</button><button type=\"button\" class=\"ds-btn-util ds-active\">走势</button></div>",
+      "css": ".ds-btn-group { display: inline-flex; gap: 6px; } .ds-btn-util { display: inline-flex; align-items: center; gap: 4px; height: 27px; padding: 0 8px; border-radius: 2px; border: 1px solid #d6d6d6; background: #ffffff; color: #111111; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; } .ds-btn-util:hover { border-color: #111111; background: #f7f7f8; } .ds-btn-util:active { background: #eceeef; } .ds-btn-util:focus-visible { outline: 2px solid #d80011; outline-offset: 1px; } .ds-btn-util.ds-active { background: #111111; border-color: #111111; color: #ffffff; }"
+    },
+    {
+      "name": "Global Command Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Tight 32px neutral search input inside the top command bar that highlights in Utility Red on focus.",
+      "html": "<div class=\"ds-search-wrap\"><svg class=\"ds-search-ico\" width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input type=\"search\" class=\"ds-search-input\" placeholder=\"搜索商品标题、规格、质保或店铺名称...\" /></div>",
+      "css": ".ds-search-wrap { position: relative; width: 320px; } .ds-search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #62666d; pointer-events: none; } .ds-search-input { width: 100%; height: 32px; padding: 0 12px 0 30px; border: 1px solid #d6d6d6; border-radius: 2px; background: #f7f7f8; color: #111111; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 12.5px; box-sizing: border-box; transition: border-color 150ms ease, background 150ms ease; } .ds-search-input::placeholder { color: #62666d; } .ds-search-input:hover { border-color: #9ca3af; } .ds-search-input:focus { border-color: #d80011; background: #ffffff; outline: none; } .ds-search-input:focus-visible { outline: 2px solid #d80011; outline-offset: 1px; }"
+    },
+    {
+      "name": "Delivery Slice Tab Bar",
+      "kind": "nav",
+      "refersTo": "module-header-neutral",
+      "description": "Utility-red underlined quick-slice tabs combining delivery buckets with live lowest CNY prices.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button type=\"button\" class=\"ds-tab ds-tab-active\">全部 <span class=\"ds-mono\">¥50.00</span></button><button type=\"button\" class=\"ds-tab\">官方直充 <span class=\"ds-mono\">¥56.00</span></button><button type=\"button\" class=\"ds-tab\">独享成品 <span class=\"ds-mono\">¥59.00</span></button></div>",
+      "css": ".ds-tabs { display: flex; gap: 2px; border: 1px solid #d6d6d6; border-radius: 2px; background: #ffffff; padding: 0 10px; } .ds-tab { border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; padding: 7px 10px 6px; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 12px; font-weight: 600; color: #4a4d52; cursor: pointer; display: inline-flex; align-items: baseline; gap: 5px; transition: color 140ms ease, border-color 140ms ease; } .ds-tab:hover { color: #111111; } .ds-tab:focus-visible { outline: 2px solid #d80011; outline-offset: -2px; } .ds-tab.ds-tab-active { color: #111111; font-weight: 700; border-bottom-color: #d80011; } .ds-mono { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 700; color: #c4000f; }"
+    },
+    {
+      "name": "Rank Medallions & Utility Tags",
+      "kind": "chip",
+      "refersTo": "tag-delivery-hot",
+      "description": "Stamped 20px top-3 rank squares paired with crisp 2px rectangular semantic tags.",
+      "html": "<div class=\"ds-chip-row\"><span class=\"ds-rank ds-r1\">1</span><span class=\"ds-rank ds-r2\">2</span><span class=\"ds-rank ds-r3\">3</span><span class=\"ds-tag ds-hot\">官方直充 / 代充</span><span class=\"ds-tag ds-ok\">余 363</span><span class=\"ds-tag ds-warn\">共享</span></div>",
+      "css": ".ds-chip-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; } .ds-rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 1px; font-family: \"JetBrains Mono\", monospace; font-size: 11px; font-weight: 700; } .ds-r1 { background: #d80011; color: #ffffff; } .ds-r2 { background: #111111; color: #ffffff; } .ds-r3 { background: #525866; color: #ffffff; } .ds-tag { display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 2px; border: 1px solid #d6d6d6; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; font-size: 11px; font-weight: 600; line-height: 1.25; } .ds-hot { background: #fff1f2; border-color: #f8b4ba; color: #c4000f; } .ds-ok { background: #ecfdf5; border-color: #9ae6c0; color: #0e7a46; } .ds-warn { background: #fffbeb; border-color: #f6c963; color: #9a5200; }"
+    },
+    {
+      "name": "Akihabara Brand Rail Module",
+      "kind": "card",
+      "refersTo": "module-header-red",
+      "description": "Signature hairline-framed left rail module anchored by a solid Utility Red header and tabular lowest-price index.",
+      "html": "<section class=\"ds-rail-mod\"><div class=\"ds-rail-head\"><span>6 大 AI 订阅品牌</span><span class=\"ds-rail-meta\">最低现货</span></div><button type=\"button\" class=\"ds-rail-row ds-rail-active\"><span class=\"ds-rail-left\"><span class=\"ds-rail-name\"><span class=\"ds-sq\"></span>ChatGPT</span><span class=\"ds-rail-sub\">OpenAI · 32 店</span></span><span class=\"ds-rail-right\"><span class=\"ds-rail-price\">¥50.00</span><span class=\"ds-rail-sub\">168 现货</span></span></button><button type=\"button\" class=\"ds-rail-row\"><span class=\"ds-rail-left\"><span class=\"ds-rail-name\">Claude</span><span class=\"ds-rail-sub\">Anthropic · 10 店</span></span><span class=\"ds-rail-right\"><span class=\"ds-rail-price\">¥50.00</span><span class=\"ds-rail-sub\">28 现货</span></span></button></section>",
+      "css": ".ds-rail-mod { width: 244px; background: #ffffff; border: 1px solid #d6d6d6; border-radius: 2px; overflow: hidden; font-family: \"Inter\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif; } .ds-rail-head { padding: 6px 10px; background: #d80011; color: #ffffff; display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; } .ds-rail-meta { font-size: 11px; font-weight: 600; color: #ffffff; } .ds-rail-row { width: 100%; border: none; border-bottom: 1px solid #e5e5e5; background: #ffffff; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; text-align: left; cursor: pointer; transition: background 140ms ease; } .ds-rail-row:last-child { border-bottom: none; } .ds-rail-row:hover { background: #fafafa; } .ds-rail-row:focus-visible { outline: 2px solid #d80011; outline-offset: -2px; } .ds-rail-active { background: #fff5f5; } .ds-rail-left { display: flex; flex-direction: column; gap: 1px; } .ds-rail-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #111111; } .ds-sq { width: 6px; height: 6px; background: #d80011; display: inline-block; } .ds-rail-right { text-align: right; display: flex; flex-direction: column; } .ds-rail-price { font-family: \"JetBrains Mono\", monospace; font-variant-numeric: tabular-nums; font-size: 13.5px; font-weight: 700; color: #c4000f; } .ds-rail-sub { font-size: 11px; color: #62666d; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Akihabara Quote Sheet",
+    "overview": "PriceTape adopts the disciplined information architecture of Japanese high-density price-comparison boards (Kakaku.com, Yodobashi, Akihabara electronics spec sheets). Instead of floating cards, soft shadows, or marketing hero banners, the interface treats every pixel as a ruled quotation ledger: crisp pure-white modules tiled over a cool neutral tray, divided by 1px mechanical hairlines and tight 2px geometric corners. Buyers arriving for a 1–3 minute pre-purchase check immediately see the 6 AI subscription brands, a live delivery-form price ladder, official USD benchmarks, and 11+ complete vendor quotes inside a single desktop viewport.\n\nColor is rationed like ink on a technical catalog. Utility Red owns only the highest-priority anchors—the primary brand directory header, active tab underlines, top-3 deal prices, and top-3 outbound buy buttons—while rows below rank 3 step back to red-outlined actions and black prices so the table never dissolves into a red wall. Live freshness, verified stock seals, and discount badges carry Deep Forest Green, and folded anomaly or risk notices carry Ledger Amber.",
+    "keyCharacteristics": [
+      "Ruled high-density ledger layout packing 11+ desktop quote rows and 3+ mobile cards above the fold.",
+      "Strict 1px hairline structure over a cool neutral tray with zero decorative drop shadows on panels or rows.",
+      "Tabular numeric discipline separating JetBrains Mono price figures from Inter + CJK UI prose.",
+      "Progressive inline inspection (30-day SVG price chart and event stream expand beneath any row; zero modals).",
+      "Full WCAG-AA light and dark themes driven by CSS custom properties and `data-theme` / `color-scheme`."
+    ],
+    "rules": [
+      {
+        "name": "The Top-Three Red Rule",
+        "body": "Reserve solid Utility Red (`#d80011`) buy buttons and `18px` red prices exclusively for rank 1–3 normal in-stock deals when sorted by ascending price; rank 4+ rows step down to red-outlined actions and `#111111` `16px` prices so visual hierarchy guides the eye to the real leaders.",
+        "section": "colors"
+      },
+      {
+        "name": "The Full-Opacity Header Rule",
+        "body": "Never apply opacity reductions to white text on solid `#d80011` headers; pair pure `#ffffff` with `#d80011` so every module heading passes WCAG AA cleanly.",
+        "section": "colors"
+      },
+      {
+        "name": "The Loaded-Weight Mono Rule",
+        "body": "Never assign `font-weight: 800` to `.mono` elements (which only load up to `700`), and never put `.mono` on Chinese headings or button labels; use `.tabular` for inline counts inside CJK prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The 11px Floor Rule",
+        "body": "Never drop any readable label, tag, or timestamp below `11px`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline-Only Rule",
+        "body": "Never add `box-shadow` to static modules, summary cells, quote rows, or buttons; reserve elevation strictly for transient popovers.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve the `1px` hairline-ruled grid (`#d6d6d6` / `#e5e5e5`) and `2px` tight corners across every new module, table, and control.",
+      "Do keep all numeric prices, discounts, stock counts, and timestamps in `tabular-nums` (`JetBrains Mono` for standalone figures; `.tabular` inside CJK prose) and never drop any text below `11px`.",
+      "Do reserve solid `#d80011` CTAs and `18px` red prices for top-3 deals while stepping rank 4+ down to `#c4000f` outlined CTAs and `#111111` prices.",
+      "Do use unified `@radix-ui/react-select` components (`apps/web/src/components/ui/Select.tsx`) for every dropdown and keep progressive detail inspection inline beneath table rows.",
+      "Do support all three theme modes (`light`, `system`, `dark`) via CSS variables, `data-theme`, and `color-scheme` with WCAG AA contrast on every foreground/background pair."
+    ],
+    "donts": [
+      "Don't introduce floating rounded SaaS cards (`border-radius >= 8px`), ambient card shadows, or marketing hero banners above the live comparison ledger.",
+      "Don't apply `font-weight: 800` or `.mono` to Chinese headings/labels, or wrap `position: sticky` onto tall multi-module sidebars that clip on shorter viewports.",
+      "Don't render raw browser `<select>` elements, modal popups for row history, or fake editorial kickers/eyebrows above section titles.",
+      "Don't lower text opacity on solid `#d80011` surfaces or paint every table row with solid red CTA buttons."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "536389ac93281139138fcd0ccc06282d1907005e21cf2426188d0ea03cb0d285"
+  }
+}

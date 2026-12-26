@@ -79,9 +79,11 @@ export async function fetchOffers(
     include_anomaly?: boolean;
     q?: string;
     sort?: string;
+    limit?: number;
+    after_id?: number;
   },
   signal?: AbortSignal,
-): Promise<{ product_slug: string; count: number; offers: Offer[] }> {
+): Promise<{ product_slug: string; count: number; offers: Offer[]; next_after_id?: number }> {
   const sp = new URLSearchParams();
   if (params.delivery_type && params.delivery_type !== "all") sp.set("delivery_type", params.delivery_type);
   if (params.platform && params.platform !== "all") sp.set("platform", params.platform);
@@ -89,6 +91,8 @@ export async function fetchOffers(
   if (params.include_anomaly) sp.set("include_anomaly", "true");
   if (params.q?.trim()) sp.set("q", params.q.trim());
   if (params.sort) sp.set("sort", params.sort);
+  if (params.limit && params.limit > 0) sp.set("limit", String(params.limit));
+  if (params.after_id != null) sp.set("after_id", String(params.after_id));
   const qs = sp.toString();
   const res = await fetch(`/api/v1/products/${encodeURIComponent(slug)}/offers${qs ? "?" + qs : ""}`, {
     headers: { Accept: "application/json" },
@@ -96,6 +100,17 @@ export async function fetchOffers(
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+export async function fetchAllOffers(slug: string, signal?: AbortSignal): Promise<Offer[]> {
+  const offers: Offer[] = [];
+  let after = 0;
+  while (true) {
+    const page = await fetchOffers(slug, { include_anomaly: true, limit: 200, after_id: after }, signal);
+    offers.push(...page.offers);
+    if (page.next_after_id == null || page.next_after_id <= after) return offers;
+    after = page.next_after_id;
+  }
 }
 
 export async function fetchOfferHistory(id: number, days = 30): Promise<{ offer_id: number; history: HistoryPoint[] }> {
@@ -112,7 +127,7 @@ export async function verifyOfferLive(id: number): Promise<VerifyResult> {
     headers: { Accept: "application/json" },
   });
   if (res.status === 429) {
-    throw new Error("核验过于频繁，请稍后再试");
+    throw new Error("核验请求过于频繁，请稍后再试");
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -137,11 +152,18 @@ export function formatRelativeTime(iso: string | null | undefined): string {
   return `${Math.floor(diffHr / 24)} 天前`;
 }
 
+export function fresherTimestamp(offer: Offer): string {
+  if (offer.last_verified_at && Date.parse(offer.last_verified_at) > Date.parse(offer.last_observed_at)) {
+    return offer.last_verified_at;
+  }
+  return offer.last_observed_at;
+}
+
 export const PLATFORM_LABELS: Record<string, string> = {
   "dujiao-next": "Dujiao-Next",
   "acg-faka": "ACG-Faka",
   "schema-org": "Schema.org",
-  "woocommerce": "WooCommerce",
+  woocommerce: "WooCommerce",
   "16688": "16688",
   "merchant-json": "商家 Feed",
 };

@@ -16,20 +16,20 @@ interface SelectProps {
 export function Select({ value, onValueChange, options, ariaLabel }: SelectProps) {
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
-      <SelectPrimitive.Trigger className="ui-select-trigger" aria-label={ariaLabel}>
+      <SelectPrimitive.Trigger className="pt-select-trigger" aria-label={ariaLabel}>
         <SelectPrimitive.Value />
-        <SelectPrimitive.Icon>
-          <ChevronDown size={14} />
+        <SelectPrimitive.Icon className="pt-select-chevron">
+          <ChevronDown size={13} strokeWidth={1.8} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
-        <SelectPrimitive.Content className="ui-select-content" position="popper" sideOffset={4}>
+        <SelectPrimitive.Content className="pt-select-content" position="popper" sideOffset={3}>
           <SelectPrimitive.Viewport>
             {options.map((opt) => (
-              <SelectPrimitive.Item key={opt.value} value={opt.value} className="ui-select-item">
+              <SelectPrimitive.Item key={opt.value} value={opt.value} className="pt-select-item">
                 <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
-                <SelectPrimitive.ItemIndicator className="ui-select-indicator">
-                  <Check size={13} />
+                <SelectPrimitive.ItemIndicator className="pt-select-indicator">
+                  <Check size={12} strokeWidth={2.2} />
                 </SelectPrimitive.ItemIndicator>
               </SelectPrimitive.Item>
             ))}

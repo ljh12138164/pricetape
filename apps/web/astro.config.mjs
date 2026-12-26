@@ -41,6 +41,7 @@ export default defineConfig({
   output: "static",
   site: process.env.PUBLIC_SITE_URL || "https://price.ljhboard.cn",
   trailingSlash: "always",
+  devToolbar: { enabled: false },
   integrations: [react()],
   build: {
     assets: "_astro",
