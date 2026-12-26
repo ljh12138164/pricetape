@@ -140,6 +140,8 @@ export function formatRelativeTime(iso: string | null | undefined): string {
 export const PLATFORM_LABELS: Record<string, string> = {
   "dujiao-next": "Dujiao-Next",
   "acg-faka": "ACG-Faka",
+  "schema-org": "Schema.org",
+  "woocommerce": "WooCommerce",
   "16688": "16688",
   "merchant-json": "商家 Feed",
 };

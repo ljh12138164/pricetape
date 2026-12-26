@@ -11,6 +11,8 @@ Build a standalone, high-freshness AI subscription price-comparison site deploye
    - Implement pure Go HTTP connectors with SSRF guards and strict non-WAF compliance for:
      - `dujiao-next` (`/api/v1/public/config`, `/categories`, `/products`, single `/products/{slug}`)
      - `acg-faka` (`/user/api/index/data`, `/user/api/index/commodity`)
+     - `schema-org` (standard `<script type="application/ld+json">` `Product` / `Service` / `Offer` blocks)
+     - `woocommerce` (`/wp-json/wc/store/v1/products`)
      - `16688` (`POST /shopApi/shop/detail`, `/shopApi/goods/list`, `/shopApi/goods/detail`)
      - `merchant-json` (standard public JSON Feed format)
    - Seed `apps/api/config/sources.yaml` with live-verified, publicly accessible seed stores (no Cloudflare/WAF-blocked stores enabled by default).

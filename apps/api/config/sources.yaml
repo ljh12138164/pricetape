@@ -125,6 +125,41 @@ sources:
     tier: warm
     verifiable: true
     enabled: true
+  - token: dujiao-txyxt
+    name: TxyxT小店
+    platform: dujiao-next
+    base_url: https://shop.txyxt.dpdns.org
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: dujiao-98xj
+    name: 98-xj AI 商城
+    platform: dujiao-next
+    base_url: https://98-xj.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-aitonse
+    name: aitonse 订阅铺
+    platform: dujiao-next
+    base_url: https://shop.aitonse.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-cccrad
+    name: CC卡网
+    platform: dujiao-next
+    base_url: https://cccrad.uk
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-accard
+    name: ac-card
+    platform: dujiao-next
+    base_url: https://ac-card.org
+    tier: warm
+    verifiable: true
+    enabled: true
 
   # ACG-Faka public JSON API stores
   - token: acg-ybkjs
@@ -141,6 +176,90 @@ sources:
     tier: hot
     verifiable: true
     enabled: true
+  - token: acg-web3chirou
+    name: 蔚莱云Ai出海跨境账号
+    platform: acg-faka
+    base_url: https://web3chirou.com
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: acg-8877
+    name: 8877自营账号
+    platform: acg-faka
+    base_url: https://123456787kelie.top
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: acg-zhanghao66
+    name: 批发AI账号铺
+    platform: acg-faka
+    base_url: https://zhanghao66.com
+    tier: hot
+    verifiable: true
+    enabled: true
+  - token: acg-aisou
+    name: Aisou智充
+    platform: acg-faka
+    base_url: https://aisou.pro
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-talkai
+    name: ai-buy
+    platform: acg-faka
+    base_url: https://talkai.cyou
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-10886
+    name: 10886源头发卡网
+    platform: acg-faka
+    base_url: https://fk.10886.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-codesky
+    name: 花生店铺
+    platform: acg-faka
+    base_url: https://store.codesky.qzz.io
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-xyfy
+    name: 欣雨AI
+    platform: acg-faka
+    base_url: https://xyfy.vvae.cn
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-google7676
+    name: 以太 AI服务订阅充值
+    platform: acg-faka
+    base_url: https://google7676.top
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-nikoers
+    name: NikoCard
+    platform: acg-faka
+    base_url: https://nikoers.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-yhmo
+    name: yh-mo店铺
+    platform: acg-faka
+    base_url: https://yh-mo.xyz
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: acg-wiki123
+    name: Wiki123 卡网
+    platform: acg-faka
+    base_url: https://wiki123.top
+    tier: warm
+    verifiable: true
+    enabled: false
   - token: acg-aliadafu
     name: Aliada的小卖铺
     platform: acg-faka
@@ -187,6 +306,15 @@ sources:
     name: dimosky
     platform: acg-faka
     base_url: https://dimosky.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  # Schema.org JSON-LD independent storefronts
+  - token: schema-needgpt
+    name: NeedGPT
+    platform: schema-org
+    base_url: https://needgpt.cn/
     tier: warm
     verifiable: true
     enabled: true

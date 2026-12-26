@@ -189,6 +189,64 @@ func TestMerchantJSONFetchAndVerify(t *testing.T) {
 	}
 }
 
+func TestSchemaOrgFetchAndVerify(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><script type="application/ld+json">{
+			"@context":"https://schema.org",
+			"@graph":[
+				{"@type":"Organization","name":"NeedGPT"},
+				{"@type":"ItemList","itemListElement":[
+					{"@type":"ListItem","item":{
+						"@type":"Product","sku":"G1","name":"ChatGPT Plus 官方直充",
+						"offers":{"@type":"Offer","price":"119.00","priceCurrency":"CNY","availability":"https://schema.org/InStock","url":"https://needgpt.cn/item/1"}
+					}},
+					{"@type":"ListItem","item":{
+						"@type":"Product","sku":"G2","name":"Claude Pro 成品号",
+						"offers":{"@type":"Offer","price":"145","priceCurrency":"CNY","availability":"https://schema.org/OutOfStock","url":"https://needgpt.cn/item/2"}
+					}}
+				]}
+			]
+		}</script></head><body>ok</body></html>`))
+	}))
+	defer srv.Close()
+
+	c := NewSchemaOrg(NewTestClient(srv.Client()))
+	name, items, err := c.FetchShop(context.Background(), srv.URL+"/")
+	if err != nil || name != "NeedGPT" || len(items) != 2 {
+		t.Fatalf("FetchShop got name=%q items=%+v err=%v", name, items, err)
+	}
+	if !items[0].InStock || items[0].Price != 119.00 || items[1].InStock {
+		t.Fatalf("unexpected parsed items: %+v", items)
+	}
+	v, err := c.VerifyItem(context.Background(), srv.URL+"/", items[0].VerifyRef, items[0].SourceKey)
+	if err != nil || v.Price != 119.00 {
+		t.Fatalf("VerifyItem failed: %+v err=%v", v, err)
+	}
+}
+
+func TestWooCommerceFetchAndVerify(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/wp-json/wc/store/v1/products/7" {
+			_, _ = w.Write([]byte(`{"id":7,"name":"Cursor Pro 月付直充","permalink":"https://shop.example.com/p/7","is_in_stock":true,"prices":{"price":"13500","currency_code":"CNY","currency_minor_unit":2},"categories":[{"name":"Cursor"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`[{"id":7,"name":"Cursor Pro 月付直充","permalink":"https://shop.example.com/p/7","is_in_stock":true,"prices":{"price":"13900","currency_code":"CNY","currency_minor_unit":2},"categories":[{"name":"Cursor"}]}]`))
+	}))
+	defer srv.Close()
+
+	c := NewWooCommerce(NewTestClient(srv.Client()))
+	_, items, err := c.FetchShop(context.Background(), srv.URL)
+	if err != nil || len(items) != 1 || items[0].Price != 139.00 || !items[0].InStock {
+		t.Fatalf("FetchShop unexpected: %+v err=%v", items, err)
+	}
+	v, err := c.VerifyItem(context.Background(), srv.URL, "7", "woo:7")
+	if err != nil || v.Price != 135.00 {
+		t.Fatalf("VerifyItem unexpected: %+v err=%v", v, err)
+	}
+}
+
 func TestLiveSeedSmoke(t *testing.T) {
 	if os.Getenv("PRICETAPE_LIVE_SMOKE") != "1" {
 		t.Skip("set PRICETAPE_LIVE_SMOKE=1 to run live seed smoke test")

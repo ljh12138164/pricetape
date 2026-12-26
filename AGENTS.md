@@ -15,7 +15,7 @@
 
 ## Non-Negotiable Engineering Standards
 1. **Strict Compliance & Anti-Bot Discipline**:
-   - Collect ONLY public unauthenticated JSON/HTTP endpoints or explicitly authorized APIs (`dujiao-next`, `acg-faka`, `16688`, `merchant-json`).
+   - Collect ONLY public unauthenticated JSON/HTTP endpoints or explicitly authorized APIs (`dujiao-next`, `acg-faka`, `schema-org`, `woocommerce`, `16688`, `merchant-json`).
    - NEVER bypass CAPTCHAs, WAF challenges, JS verification gates, or rate limits. On HTTP 403/429 or unexpected HTML/challenge body, abort the shop immediately, record failure state, and apply exponential backoff.
    - Enforce SSRF protection on all outbound HTTP connectors: allow public HTTPS (port 443) only, reject private/loopback/link-local IP addresses, disable arbitrary cross-origin redirects, and bound response size and timeouts.
 2. **Low-Memory ECS Footprint & Tiered Incremental Updates**:

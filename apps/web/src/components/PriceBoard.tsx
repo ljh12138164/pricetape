@@ -64,6 +64,8 @@ const PLATFORM_OPTIONS = [
   { value: "all", label: "全部公开渠道" },
   { value: "dujiao-next", label: "Dujiao-Next" },
   { value: "acg-faka", label: "ACG-Faka" },
+  { value: "schema-org", label: "Schema.org" },
+  { value: "woocommerce", label: "WooCommerce" },
   { value: "16688", label: "16688" },
   { value: "merchant-json", label: "商家 Feed" },
 ];

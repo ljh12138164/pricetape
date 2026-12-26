@@ -59,6 +59,8 @@ func NewRegistry(client *SafeClient) *Registry {
 		NewACGFaka(client),
 		NewPlatform16688(client),
 		NewMerchantJSON(client),
+		NewSchemaOrg(client),
+		NewWooCommerce(client),
 	} {
 		reg.byPlatform[c.Platform()] = c
 	}
@@ -182,6 +184,45 @@ func (c *SafeClient) GetJSON(ctx context.Context, rawURL string, dst any) error 
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", "application/json")
 	return c.doJSON(req, dst)
+}
+
+func (c *SafeClient) GetHTML(ctx context.Context, rawURL string) (string, error) {
+	if _, err := c.ValidateURL(rawURL); err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", DefaultUserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return "", fmt.Errorf("%w: HTTP %d", ErrWAFOrRateLimited, resp.StatusCode)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("upstream HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if int64(len(body)) > MaxResponseBytes {
+		return "", fmt.Errorf("response exceeds %d bytes", MaxResponseBytes)
+	}
+	text := string(body)
+	low := strings.ToLower(text)
+	if strings.Contains(low, "just a moment...") || strings.Contains(low, "cf-browser-verification") ||
+		strings.Contains(low, "challenge-platform") || strings.Contains(low, "acw_sc__v2") {
+		return "", fmt.Errorf("%w: WAF challenge page", ErrWAFOrRateLimited)
+	}
+	return text, nil
 }
 
 func (c *SafeClient) PostJSON(ctx context.Context, rawURL string, payload any, dst any) error {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"pricetape/internal/connectors"
@@ -14,7 +16,8 @@ import (
 const (
 	demoteAfterInactivity = 72 * time.Hour
 	maxBackoff            = 6 * time.Hour
-	interShopCooldown     = 400 * time.Millisecond
+	interShopCooldown     = 200 * time.Millisecond
+	maxConcurrentShops    = 2
 )
 
 type Options struct {
@@ -83,6 +86,10 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 		return 0, 0
 	}
 
+	var okAtomic, errAtomic atomic.Int64
+	sem := make(chan struct{}, maxConcurrentShops)
+	var wg sync.WaitGroup
+
 	for i, sh := range shops {
 		if ctx.Err() != nil {
 			break
@@ -90,24 +97,38 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 		if i > 0 {
 			select {
 			case <-ctx.Done():
-				return okCount, errCount
+				wg.Wait()
+				return int(okAtomic.Load()), int(errAtomic.Load())
 			case <-time.After(interShopCooldown):
 			}
 		}
 
-		affected, err := s.collectShop(ctx, sh)
-		if err != nil {
-			errCount++
-			continue
+		select {
+		case <-ctx.Done():
+			wg.Wait()
+			return int(okAtomic.Load()), int(errAtomic.Load())
+		case sem <- struct{}{}:
 		}
-		okCount++
-		if len(affected) > 0 {
-			if err := s.store.RecomputeAnomalies(ctx, affected); err != nil {
-				s.logger.Warn("recompute anomalies failed", "shop", sh.Token, "err", err)
+
+		wg.Add(1)
+		go func(shop domain.Shop) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			affected, err := s.collectShop(ctx, shop)
+			if err != nil {
+				errAtomic.Add(1)
+				return
 			}
-		}
+			okAtomic.Add(1)
+			if len(affected) > 0 {
+				if err := s.store.RecomputeAnomalies(ctx, affected); err != nil {
+					s.logger.Warn("recompute anomalies failed", "shop", shop.Token, "err", err)
+				}
+			}
+		}(sh)
 	}
-	return okCount, errCount
+	wg.Wait()
+	return int(okAtomic.Load()), int(errAtomic.Load())
 }
 
 func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, error) {
