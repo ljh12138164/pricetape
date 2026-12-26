@@ -21,6 +21,7 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*", "../../.env*"],
       "env": [
         "PUBLIC_SITE_URL",
+        "BUILD_API_BASE",
         "GOOGLE_SITE_VERIFICATION",
         "BING_SITE_VERIFICATION",
         "BAIDU_SITE_VERIFICATION"

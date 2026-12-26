@@ -1,9 +1,14 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { PriceBoard } from "../components/PriceBoard";
+import { loadBuildOffers, loadBuildProducts } from "../lib/buildData";
 import { PRODUCT_SEO_LIST } from "../lib/productSeo";
 
 const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+const [initialProducts, initialOffers] = await Promise.all([
+  loadBuildProducts(),
+  loadBuildOffers("chatgpt-plus"),
+]);
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -50,5 +55,5 @@ const jsonLd = {
 ---
 
 <BaseLayout canonicalPath="/" jsonLd={jsonLd}>
-  <PriceBoard client:load />
+  <PriceBoard client:load initialProducts={initialProducts} initialOffers={initialOffers} />
 </BaseLayout>

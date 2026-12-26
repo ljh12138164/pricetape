@@ -38,6 +38,7 @@ jobs:
       - name: Build all apps (Turborepo)
         env:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_URL || 'https://price.ljhboard.cn' }}
+          BUILD_API_BASE: ${{ vars.PUBLIC_URL || 'https://price.ljhboard.cn' }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION || '' }}
           BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION || '' }}
           BAIDU_SITE_VERIFICATION: ${{ vars.BAIDU_SITE_VERIFICATION || '' }}

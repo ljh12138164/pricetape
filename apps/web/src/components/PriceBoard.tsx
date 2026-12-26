@@ -75,11 +75,21 @@ interface HistoryCacheState {
   points: HistoryPoint[];
 }
 
-export function PriceBoard({ initialSlug = "chatgpt-plus" }: { initialSlug?: string } = {}) {
-  const [products, setProducts] = useState<ProductSummary[]>(DEFAULT_PRODUCTS);
+interface PriceBoardProps {
+  initialSlug?: string;
+  initialProducts?: ProductSummary[];
+  initialOffers?: Offer[];
+}
+
+export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, initialOffers }: PriceBoardProps = {}) {
+  const [products, setProducts] = useState<ProductSummary[]>(
+    initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS,
+  );
   const [activeSlug, setActiveSlug] = useState<string>(initialSlug);
-  const [rawOffers, setRawOffers] = useState<Offer[]>([]);
-  const [loadingOffers, setLoadingOffers] = useState<boolean>(true);
+  const hasSeedOffers = Boolean(initialOffers && initialOffers.length > 0);
+  const [rawOffers, setRawOffers] = useState<Offer[]>(hasSeedOffers ? initialOffers! : []);
+  const [loadingOffers, setLoadingOffers] = useState<boolean>(!hasSeedOffers);
+  const seededSlugRef = useRef<string | null>(hasSeedOffers ? initialSlug : null);
   const [errorMsg, setErrorMsg] = useState<string>("");
 
   const [filters, setFilters] = useState(INITIAL_FILTERS);
@@ -137,7 +147,11 @@ export function PriceBoard({ initialSlug = "chatgpt-plus" }: { initialSlug?: str
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setLoadingOffers(true);
+    const isUsingSeed = seededSlugRef.current === activeSlug;
+    seededSlugRef.current = null;
+    if (!isUsingSeed) {
+      setLoadingOffers(true);
+    }
     setErrorMsg("");
     setExpandedOfferId(null);
     setShowAllRows(false);
@@ -146,7 +160,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus" }: { initialSlug?: str
       .then(setRawOffers)
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setErrorMsg(err instanceof Error ? err.message : "价格加载失败");
+        if (!isUsingSeed) {
+          setErrorMsg(err instanceof Error ? err.message : "价格加载失败");
+        }
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoadingOffers(false);
@@ -438,7 +454,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus" }: { initialSlug?: str
             <section className="pt-product-head" aria-label="当前订阅价格概览">
               <div className="pt-product-left">
                 <div className="pt-title-row">
-                  <h1 className="pt-product-title">{activeProduct.display_name}</h1>
+                  <h1 className="pt-product-title">
+                    {activeProduct.display_name}
+                    <span className="pt-sr-only"> 订阅实时比价</span>
+                  </h1>
                   {activeTrack.slugs.length > 1 && (
                     <div className="pt-subtier-group" role="tablist" aria-label="订阅版本切换">
                       {activeTrack.slugs.map((slug) => {

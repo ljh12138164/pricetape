@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { PriceBoard } from "../../components/PriceBoard";
+import { loadBuildOffers, loadBuildProducts } from "../../lib/buildData";
 import { PRODUCT_SEO_LIST, type ProductSeoEntry } from "../../lib/productSeo";
 
 export function getStaticPaths() {
@@ -13,6 +14,10 @@ export function getStaticPaths() {
 const { product } = Astro.props as { product: ProductSeoEntry };
 const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
 const pageUrl = `${siteOrigin}/products/${product.slug}/`;
+const [initialProducts, initialOffers] = await Promise.all([
+  loadBuildProducts(),
+  loadBuildOffers(product.slug),
+]);
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -44,5 +49,10 @@ const jsonLd = {
   canonicalPath={`/products/${product.slug}/`}
   jsonLd={jsonLd}
 >
-  <PriceBoard client:load initialSlug={product.slug} />
+  <PriceBoard
+    client:load
+    initialSlug={product.slug}
+    initialProducts={initialProducts}
+    initialOffers={initialOffers}
+  />
 </BaseLayout>
