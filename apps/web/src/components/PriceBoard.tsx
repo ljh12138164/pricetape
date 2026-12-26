@@ -22,7 +22,6 @@ import {
   formatRelativeTime,
   fresherTimestamp,
   PLATFORM_LABELS,
-  TIER_LABELS,
   verifyOfferLive,
   type HistoryPoint,
   type Offer,
@@ -54,18 +53,18 @@ const BRAND_TRACKS = [
 ];
 
 const DELIVERY_BUCKETS = [
-  { value: "all", label: "全部形态", short: "全部" },
-  { value: "direct_recharge", label: "官方直充 / 代充", short: "官方直充" },
-  { value: "finished_account", label: "独享成品号", short: "独享成品" },
-  { value: "semi_finished_account", label: "半成品号 / Token", short: "半成品" },
-  { value: "card_code", label: "卡密 / 兑换码", short: "卡密兑换" },
-  { value: "team_seat", label: "Team / 家庭车位", short: "Team 车位" },
-  { value: "shared_pool", label: "共享 / 拼车", short: "拼车共享" },
-  { value: "other", label: "其他形态", short: "其他" },
+  { value: "all", label: "全部", short: "全部" },
+  { value: "direct_recharge", label: "直充代充", short: "直充代充" },
+  { value: "finished_account", label: "独享成品号", short: "成品号" },
+  { value: "semi_finished_account", label: "半成品 / Token", short: "半成品" },
+  { value: "card_code", label: "卡密兑换", short: "卡密" },
+  { value: "team_seat", label: "Team 席位", short: "Team 席位" },
+  { value: "shared_pool", label: "拼车共享", short: "拼车" },
+  { value: "other", label: "其他", short: "其他" },
 ];
 
 const PLATFORM_OPTIONS = [
-  { value: "all", label: "全部公开渠道" },
+  { value: "all", label: "全部来源" },
   { value: "dujiao-next", label: "Dujiao-Next" },
   { value: "acg-faka", label: "ACG-Faka" },
   { value: "schema-org", label: "Schema.org" },
@@ -75,18 +74,18 @@ const PLATFORM_OPTIONS = [
 ];
 
 const SORT_OPTIONS = [
-  { value: "price_asc", label: "报价从低到高" },
-  { value: "freshest", label: "最近刷新优先" },
-  { value: "price_desc", label: "报价从高到低" },
+  { value: "price_asc", label: "价格从低到高" },
+  { value: "freshest", label: "刚更新优先" },
+  { value: "price_desc", label: "价格从高到低" },
 ];
 
 const EVENT_LABELS: Record<string, string> = {
-  initial: "首次收录",
+  initial: "初次记录",
   price_drop: "降价",
   price_up: "涨价",
   restock: "补货",
   out_of_stock: "售罄",
-  observed: "观测更新",
+  observed: "例行更新",
 };
 
 interface VerifyState {
@@ -120,6 +119,7 @@ export function PriceBoard() {
   const [historyMap, setHistoryMap] = useState<Record<number, HistoryCacheState>>({});
   const [showAllRows, setShowAllRows] = useState<boolean>(false);
   const historyReqRef = useRef<Record<number, number>>({});
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeProduct = useMemo(
     () => products.find((p) => p.slug === activeSlug) || products[0],
@@ -172,7 +172,7 @@ export function PriceBoard() {
       .then(setRawOffers)
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setErrorMsg(err instanceof Error ? err.message : "加载实时报价失败");
+        setErrorMsg(err instanceof Error ? err.message : "价格加载失败");
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoadingOffers(false);
@@ -180,6 +180,10 @@ export function PriceBoard() {
 
     return () => ctrl.abort();
   }, [activeSlug]);
+
+  useEffect(() => {
+    tableScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeSlug, deliveryType, platform, sort, inStockOnly, includeAnomaly]);
 
   useEffect(() => {
     if (expandedOfferId == null) return;
@@ -288,7 +292,7 @@ export function PriceBoard() {
         [offer.id]: {
           loading: false,
           ok: false,
-          message: err instanceof Error ? err.message : "核验失败，请以原站为准",
+          message: err instanceof Error ? err.message : "没查到最新库存，以原店为准",
         },
       }));
     }
@@ -339,19 +343,19 @@ export function PriceBoard() {
 
   return (
     <div className="pt-app">
-      <aside className="pt-rail" aria-label="6 大 AI 品牌导览">
+      <aside className="pt-rail" aria-label="订阅品牌切换">
         <a href="/" className="pt-brand">
           <span className="pt-brand-mark mono" aria-hidden="true">PT</span>
           <span className="pt-brand-text">
             <span className="pt-brand-name">PriceTape</span>
-            <span className="pt-brand-sub">AI 订阅实时比价</span>
+            <span className="pt-brand-sub">AI 订阅比价</span>
           </span>
         </a>
 
         <div className="pt-rail-group">
           <div className="pt-rail-heading">
-            <span>6 大 AI 品牌</span>
-            <span>最低现货</span>
+            <span>订阅品牌</span>
+            <span>最低价</span>
           </div>
           <ul className="pt-brand-list">
             {trackSummaries.map(({ track, lowest, inStock, shops }) => {
@@ -371,7 +375,7 @@ export function PriceBoard() {
                         {track.label}
                       </span>
                       <span className="pt-brand-row-meta">
-                        {track.key} · <span className="tabular">{shops}</span> 店
+                        {track.key} · <span className="tabular">{shops}</span> 家店
                       </span>
                     </span>
                     <span className="pt-brand-row-right">
@@ -379,7 +383,7 @@ export function PriceBoard() {
                         {lowest != null ? formatPrice(lowest, "CNY") : "暂无"}
                       </span>
                       <span className="pt-brand-row-stock">
-                        <span className="tabular">{inStock}</span> 现货
+                        <span className="tabular">{inStock}</span> 在售
                       </span>
                     </span>
                   </button>
@@ -387,16 +391,6 @@ export function PriceBoard() {
               );
             })}
           </ul>
-        </div>
-
-        <div className="pt-rail-notice">
-          <p>
-            <strong>中立公开索引</strong>：直连免反爬店铺公开接口，5m–15m 分级刷新，不参与交易或代收款。
-          </p>
-          <p>
-            低于 ¥1、含占位词或低于同形态中位价 40% 的异常报价默认折叠；官网折幅按{" "}
-            <span className="mono">1 USD ≈ ¥{USD_CNY_EST}</span> 估算。
-          </p>
         </div>
       </aside>
 
@@ -407,7 +401,7 @@ export function PriceBoard() {
               <span className="pt-brand-mark mono" aria-hidden="true">PT</span>
               <span className="pt-brand-text">
                 <span className="pt-brand-name">PriceTape</span>
-                <span className="pt-brand-sub">AI 订阅实时比价</span>
+                <span className="pt-brand-sub">AI 订阅比价</span>
               </span>
             </a>
 
@@ -418,8 +412,8 @@ export function PriceBoard() {
                 className="pt-search-input"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索商品标题、规格、质保或店铺名称..."
-                aria-label="搜索报价"
+                placeholder="搜商品、店铺或关键词..."
+                aria-label="搜索商品"
               />
               {query && (
                 <button
@@ -433,18 +427,16 @@ export function PriceBoard() {
               )}
             </div>
 
-            <div className="pt-header-facts" aria-label="采集机制摘要">
-              <span>免反爬直连</span>
+            <div className="pt-header-facts">
+              <span>每 5–15 分钟更新</span>
               <span className="pt-fact-sep">·</span>
-              <span>5m–15m 分级刷新</span>
-              <span className="pt-fact-sep">·</span>
-              <span>点前秒级核验</span>
+              <span>下单前可实时查库存</span>
             </div>
 
             <div className="pt-header-right">
-              <span className="pt-live-counter" title="全站免反爬公开渠道当前可比现货总数">
+              <span className="pt-live-counter" title="当前有货商品总数">
                 <span className="pt-live-dot" aria-hidden="true" />
-                现货 <strong className="mono">{totalSpotCount}</strong>
+                在售 <strong className="mono">{totalSpotCount}</strong>
               </span>
               <a className="pt-header-link" href="/atom.xml" target="_blank" rel="noopener">
                 <Rss size={12} strokeWidth={1.8} />
@@ -458,7 +450,7 @@ export function PriceBoard() {
           </div>
         </header>
 
-        <nav className="pt-mobile-brandbar" aria-label="6 大 AI 品牌切换">
+        <nav className="pt-mobile-brandbar" aria-label="订阅品牌切换">
           <div className="pt-mobile-brand-list">
             {trackSummaries.map(({ track, lowest }) => {
               const active = track.key === activeTrack.key;
@@ -481,12 +473,12 @@ export function PriceBoard() {
 
         <main className="pt-content">
           {activeProduct && (
-            <section className="pt-product-head" aria-label="当前产品行情基准">
+            <section className="pt-product-head" aria-label="当前订阅价格概览">
               <div className="pt-product-left">
                 <div className="pt-title-row">
                   <h1 className="pt-product-title">{activeProduct.display_name}</h1>
                   {activeTrack.slugs.length > 1 && (
-                    <div className="pt-subtier-group" role="tablist" aria-label="订阅档位切换">
+                    <div className="pt-subtier-group" role="tablist" aria-label="订阅版本切换">
                       {activeTrack.slugs.map((slug) => {
                         const p = products.find((x) => x.slug === slug);
                         if (!p) return null;
@@ -523,30 +515,29 @@ export function PriceBoard() {
                   <span className="mono">≈ ¥{officialCNYRef.toFixed(0)}</span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    <strong className="tabular" style={{ color: "var(--ink)" }}>{activeProduct.shop_count}</strong>{" "}
-                    <span className="pt-sub-long">家公开</span>店铺
+                    <strong className="tabular" style={{ color: "var(--ink)" }}>{activeProduct.shop_count}</strong> 家店
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    <span className="pt-sub-long">最近刷新 </span>
                     <span className="pt-fresh-inline">{formatRelativeTime(activeProduct.latest_observed_at)}</span>
+                    <span className="pt-sub-long">更新</span>
                   </span>
                 </div>
               </div>
 
               <div className="pt-kpi-row">
                 <div className="pt-kpi">
-                  <span className="pt-kpi-lbl">可比现货最低</span>
+                  <span className="pt-kpi-lbl">最低价</span>
                   <span className="pt-kpi-val teal mono">
                     {formatPrice(activeProduct.lowest_price_cny, "CNY")}
                   </span>
                 </div>
                 <div className="pt-kpi">
-                  <span className="pt-kpi-lbl">官方直充最低</span>
+                  <span className="pt-kpi-lbl">直充最低</span>
                   <span className="pt-kpi-val mono">{formatPrice(directLowestCNY, "CNY")}</span>
                 </div>
                 <div className="pt-kpi">
-                  <span className="pt-kpi-lbl">现货中位价</span>
+                  <span className="pt-kpi-lbl">中位价</span>
                   <span className="pt-kpi-val mono">
                     {formatPrice(activeProduct.median_price_cny, "CNY")}
                   </span>
@@ -555,9 +546,9 @@ export function PriceBoard() {
             </section>
           )}
 
-          <section className="pt-ledger-card" aria-label="公开渠道实时报价表">
+          <section className="pt-ledger-card" aria-label="第三方店铺价格列表">
             <div className="pt-matrix-bar">
-              <div className="pt-matrix-list" role="tablist" aria-label="按交付形态比价">
+              <div className="pt-matrix-list" role="tablist" aria-label="按购买方式筛选">
                 {deliveryLadder.map((b) => {
                   if (b.value !== "all" && b.count === 0) return null;
                   const active = deliveryType === b.value;
@@ -593,7 +584,7 @@ export function PriceBoard() {
 
             <div className="pt-filterbar">
               <div className="pt-filter-group">
-                <Select value={platform} onValueChange={setPlatform} options={PLATFORM_OPTIONS} ariaLabel="来源渠道" />
+                <Select value={platform} onValueChange={setPlatform} options={PLATFORM_OPTIONS} ariaLabel="商品来源" />
                 <Select value={sort} onValueChange={setSort} options={SORT_OPTIONS} ariaLabel="排序方式" />
 
                 <button
@@ -609,27 +600,28 @@ export function PriceBoard() {
                   type="button"
                   className={`pt-toggle warn ${includeAnomaly ? "active" : ""}`}
                   onClick={() => setIncludeAnomaly((v) => !v)}
+                  title="默认隐藏明显偏低或占位商品，点击可查看"
                 >
                   <AlertTriangle size={13} strokeWidth={2} />
                   <span>
-                    异常低价 (<span className="tabular">{activeProduct?.anomaly_count ?? 0}</span>)
+                    异常价 (<span className="tabular">{activeProduct?.anomaly_count ?? 0}</span>)
                   </span>
                 </button>
               </div>
             </div>
 
-            <div className="pt-table-scroll">
+            <div className="pt-table-scroll" ref={tableScrollRef}>
               {loadingOffers ? (
                 <table className="pt-table">
                   <thead>
                     <tr>
                       <th className="center">#</th>
-                      <th className="num">报价</th>
-                      <th className="num">省幅</th>
-                      <th>商品与交付形态</th>
-                      <th>店铺与时效</th>
-                      <th>现货</th>
-                      <th className="right">核验与购买</th>
+                      <th className="num">价格</th>
+                      <th className="num">对比官网</th>
+                      <th>商品</th>
+                      <th>店铺</th>
+                      <th>库存</th>
+                      <th className="right">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -652,8 +644,8 @@ export function PriceBoard() {
                 </table>
               ) : errorMsg ? (
                 <div className="pt-state-box">
-                  <div className="pt-state-title">实时报价拉取失败：{errorMsg}</div>
-                  <div>请检查本地或线上 API 服务是否正常响应，然后重试。</div>
+                  <div className="pt-state-title">价格加载失败：{errorMsg}</div>
+                  <div>接口暂时没响应，点下面重试一下。</div>
                   <div className="pt-state-actions">
                     <button
                       type="button"
@@ -667,214 +659,212 @@ export function PriceBoard() {
                           .finally(() => setLoadingOffers(false));
                       }}
                     >
-                      重新加载
+                      重试
                     </button>
                   </div>
                 </div>
               ) : visibleOffers.length === 0 ? (
                 <div className="pt-state-box">
-                  <div className="pt-state-title">当前筛选条件下暂无匹配报价</div>
-                  <div>
-                    可以切换其他交付形态、取消“仅看有货”，或展开已折叠的异常低价检查更多历史记录。
-                  </div>
+                  <div className="pt-state-title">没找到符合条件的商品</div>
+                  <div>换个类型看看，或者关掉「仅看有货」再试试。</div>
                   {hasActiveFilters && (
                     <div className="pt-state-actions">
                       <button type="button" className="pt-btn primary" onClick={resetFilters}>
-                        恢复默认现货视图
+                        重置筛选
                       </button>
                     </div>
                   )}
                 </div>
               ) : (
-                <table className="pt-table">
-                  <thead>
-                    <tr>
-                      <th className="center">#</th>
-                      <th className="num">报价</th>
-                      <th className="num">省幅</th>
-                      <th>商品与交付形态</th>
-                      <th>店铺与时效</th>
-                      <th>现货</th>
-                      <th className="right">核验与购买</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {displayedOffers.map((offer, idx) => {
-                      const rank = idx + 1;
-                      const isTopDeal = sort === "price_asc" && offer.in_stock && !offer.is_anomaly && rank <= 3;
-                      const vs = verifyMap[offer.id];
-                      const isExpanded = expandedOfferId === offer.id;
-                      const hist = historyMap[offer.id];
-                      const freshIso = fresherTimestamp(offer);
-                      const deltaPct =
-                        offer.currency === "CNY" && officialCNYRef > 0
-                          ? Math.round(((offer.price - officialCNYRef) / officialCNYRef) * 100)
-                          : null;
-                      const isDirect = offer.delivery_type === "direct_recharge";
+                <>
+                  <table className="pt-table">
+                    <thead>
+                      <tr>
+                        <th className="center">#</th>
+                        <th className="num">价格</th>
+                        <th className="num">对比官网</th>
+                        <th>商品</th>
+                        <th>店铺</th>
+                        <th>库存</th>
+                        <th className="right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayedOffers.map((offer, idx) => {
+                        const rank = idx + 1;
+                        const isTopDeal = sort === "price_asc" && offer.in_stock && !offer.is_anomaly && rank <= 3;
+                        const vs = verifyMap[offer.id];
+                        const isExpanded = expandedOfferId === offer.id;
+                        const hist = historyMap[offer.id];
+                        const freshIso = fresherTimestamp(offer);
+                        const deltaPct =
+                          offer.currency === "CNY" && officialCNYRef > 0
+                            ? Math.round(((offer.price - officialCNYRef) / officialCNYRef) * 100)
+                            : null;
+                        const isDirect = offer.delivery_type === "direct_recharge";
 
-                      return (
-                        <Fragment key={offer.id}>
-                          <tr
-                            className={`pt-row ${offer.is_anomaly ? "anomaly" : ""} ${isExpanded ? "expanded" : ""}`}
-                          >
-                            <td className="pt-rank-cell">
-                              {isTopDeal ? (
-                                <span className={`pt-rank-badge mono r${rank}`}>{rank}</span>
-                              ) : (
-                                <span className="pt-rank-num mono">{rank}</span>
-                              )}
-                            </td>
+                        return (
+                          <Fragment key={offer.id}>
+                            <tr
+                              className={`pt-row ${offer.is_anomaly ? "anomaly" : ""} ${isExpanded ? "expanded" : ""}`}
+                            >
+                              <td className="pt-rank-cell">
+                                {isTopDeal ? (
+                                  <span className={`pt-rank-badge mono r${rank}`}>{rank}</span>
+                                ) : (
+                                  <span className="pt-rank-num mono">{rank}</span>
+                                )}
+                              </td>
 
-                            <td className={`pt-price-cell ${offer.in_stock ? "" : "out"}`}>
-                              <div className={`pt-price-val mono ${isTopDeal ? "top-deal" : ""}`}>
-                                {formatPrice(offer.price, offer.currency)}
-                              </div>
-                              {offer.last_verified_at && (
-                                <div className="pt-verified-seal">
-                                  <ShieldCheck size={11} strokeWidth={2} />
-                                  实核 {formatRelativeTime(offer.last_verified_at)}
+                              <td className={`pt-price-cell ${offer.in_stock ? "" : "out"}`}>
+                                <div className={`pt-price-val mono ${isTopDeal ? "top-deal" : ""}`}>
+                                  {formatPrice(offer.price, offer.currency)}
                                 </div>
-                              )}
-                              {offer.is_anomaly && <span className="pt-tag warn">异常</span>}
-                            </td>
-
-                            <td className="pt-delta-cell">
-                              {deltaPct != null ? (
-                                <span className={`pt-delta-badge mono ${deltaPct <= 0 ? "save" : "over"}`}>
-                                  {deltaPct <= 0 ? `省 ${Math.abs(deltaPct)}%` : `+${deltaPct}%`}
-                                </span>
-                              ) : (
-                                <span className="mono" style={{ color: "var(--ink-muted)" }}>—</span>
-                              )}
-                            </td>
-
-                            <td>
-                              <div className="pt-title-main">
-                                {offer.title}
-                                {offer.variant_name && (
-                                  <span className="pt-variant-sep"> · {offer.variant_name}</span>
+                                {offer.last_verified_at && (
+                                  <div className="pt-verified-seal">
+                                    <ShieldCheck size={11} strokeWidth={2} />
+                                    已查 {formatRelativeTime(offer.last_verified_at)}
+                                  </div>
                                 )}
-                              </div>
-                              <div className="pt-tags">
-                                <span className={`pt-tag ${isDirect ? "teal" : ""}`}>
-                                  {offer.delivery_label}
-                                </span>
-                                {offer.auto_delivery && (
-                                  <span className="pt-tag teal">
-                                    <Zap size={10} strokeWidth={2.2} />
-                                    自动发货
+                                {offer.is_anomaly && <span className="pt-tag warn">异常</span>}
+                              </td>
+
+                              <td className="pt-delta-cell">
+                                {deltaPct != null ? (
+                                  <span className={`pt-delta-badge mono ${deltaPct <= 0 ? "save" : "over"}`}>
+                                    {deltaPct <= 0 ? `省 ${Math.abs(deltaPct)}%` : `+${deltaPct}%`}
                                   </span>
+                                ) : (
+                                  <span className="mono" style={{ color: "var(--ink-muted)" }}>—</span>
                                 )}
-                                {offer.warranty_label && <span className="pt-tag">{offer.warranty_label}</span>}
-                                {(offer.risk_flags ?? []).map((flag) => (
-                                  <span key={flag} className="pt-tag warn">
-                                    {flag}
-                                  </span>
-                                ))}
-                              </div>
-                              {offer.is_anomaly && offer.anomaly_reason && (
-                                <div className="pt-anomaly-note">{offer.anomaly_reason}</div>
-                              )}
-                            </td>
+                              </td>
 
-                            <td className="pt-shop-cell">
-                              <div className="pt-shop-name" title={offer.shop_name}>{offer.shop_name}</div>
-                              <div className="pt-shop-inline-meta">
-                                <span>{PLATFORM_LABELS[offer.platform] || offer.platform}</span>
-                                <span>·</span>
-                                <span>{TIER_LABELS[offer.shop_tier] || offer.shop_tier}</span>
-                                <span>·</span>
-                                <span className="tabular">{formatRelativeTime(freshIso)}</span>
-                              </div>
-                            </td>
-
-                            <td className="pt-stock-cell">
-                              {offer.in_stock ? (
-                                <span className="pt-tag teal">
-                                  {offer.stock_count != null ? (
-                                    <>余 <span className="mono">{offer.stock_count}</span></>
-                                  ) : (
-                                    "现货"
+                              <td>
+                                <div className="pt-title-main">
+                                  {offer.title}
+                                  {offer.variant_name && (
+                                    <span className="pt-variant-sep"> · {offer.variant_name}</span>
                                   )}
-                                </span>
-                              ) : (
-                                <span className="pt-tag danger">售罄</span>
-                              )}
-                            </td>
+                                </div>
+                                <div className="pt-tags">
+                                  <span className={`pt-tag ${isDirect ? "teal" : ""}`}>
+                                    {offer.delivery_label}
+                                  </span>
+                                  {offer.auto_delivery && (
+                                    <span className="pt-tag teal">
+                                      <Zap size={10} strokeWidth={2.2} />
+                                      自动发货
+                                    </span>
+                                  )}
+                                  {offer.warranty_label && <span className="pt-tag">{offer.warranty_label}</span>}
+                                  {(offer.risk_flags ?? []).map((flag) => (
+                                    <span key={flag} className="pt-tag warn">
+                                      {flag}
+                                    </span>
+                                  ))}
+                                </div>
+                                {offer.is_anomaly && offer.anomaly_reason && (
+                                  <div className="pt-anomaly-note">{offer.anomaly_reason}</div>
+                                )}
+                              </td>
 
-                            <td className="pt-actions-cell">
-                              <div className="pt-btn-row">
-                                <a
-                                  className={`pt-btn ${isTopDeal ? "primary" : "primary-outline"}`}
-                                  href={offer.source_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer nofollow"
-                                >
-                                  前往店铺
-                                  <ChevronRight size={13} strokeWidth={2.2} />
-                                </a>
+                              <td className="pt-shop-cell">
+                                <div className="pt-shop-name" title={offer.shop_name}>{offer.shop_name}</div>
+                                <div className="pt-shop-inline-meta">
+                                  <span>{PLATFORM_LABELS[offer.platform] || offer.platform}</span>
+                                  <span>·</span>
+                                  <span className="tabular">{formatRelativeTime(freshIso)}</span>
+                                </div>
+                              </td>
 
-                                {offer.shop_verifiable && (
+                              <td className="pt-stock-cell">
+                                {offer.in_stock ? (
+                                  <span className="pt-tag teal">
+                                    {offer.stock_count != null ? (
+                                      <>余 <span className="mono">{offer.stock_count}</span></>
+                                    ) : (
+                                      "有货"
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="pt-tag danger">售罄</span>
+                                )}
+                              </td>
+
+                              <td className="pt-actions-cell">
+                                <div className="pt-btn-row">
+                                  <a
+                                    className={`pt-btn ${isTopDeal ? "primary" : "primary-outline"}`}
+                                    href={offer.source_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer nofollow"
+                                  >
+                                    去店铺
+                                    <ChevronRight size={13} strokeWidth={2.2} />
+                                  </a>
+
+                                  {offer.shop_verifiable && (
+                                    <button
+                                      type="button"
+                                      className="pt-btn"
+                                      disabled={vs?.loading}
+                                      onClick={() => handleVerify(offer)}
+                                      title="实时查询该商品最新价格和库存（60 秒冷却）"
+                                    >
+                                      <RefreshCw size={11} className={vs?.loading ? "spin" : ""} />
+                                      {vs?.loading ? "查询中" : "查库存"}
+                                    </button>
+                                  )}
+
                                   <button
                                     type="button"
-                                    className="pt-btn"
-                                    disabled={vs?.loading}
-                                    onClick={() => handleVerify(offer)}
-                                    title="直连上游公开接口实时复核最新价格与库存（60 秒冷却）"
+                                    className={`pt-btn ${isExpanded ? "active" : ""}`}
+                                    onClick={() => toggleHistory(offer)}
+                                    aria-expanded={isExpanded}
+                                    title="查看近 30 天价格和库存变化"
                                   >
-                                    <RefreshCw size={11} className={vs?.loading ? "spin" : ""} />
-                                    {vs?.loading ? "核验中" : "核验库存"}
+                                    <LineChart size={11} />
+                                    走势
+                                    {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                                   </button>
+                                </div>
+
+                                {vs?.message && (
+                                  <div className={`pt-verify-msg ${vs.ok ? "ok" : "warn"}`}>{vs.message}</div>
                                 )}
-
-                                <button
-                                  type="button"
-                                  className={`pt-btn ${isExpanded ? "active" : ""}`}
-                                  onClick={() => toggleHistory(offer)}
-                                  aria-expanded={isExpanded}
-                                  title="在下方展开近 30 天价格与库存变动"
-                                >
-                                  <LineChart size={11} />
-                                  走势
-                                  {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-                                </button>
-                              </div>
-
-                              {vs?.message && (
-                                <div className={`pt-verify-msg ${vs.ok ? "ok" : "warn"}`}>{vs.message}</div>
-                              )}
-                            </td>
-                          </tr>
-
-                          {isExpanded && (
-                            <tr className="pt-history-row">
-                              <td colSpan={7}>
-                                <InlineHistoryPanel offer={offer} state={hist} onClose={() => setExpandedOfferId(null)} />
                               </td>
                             </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
+
+                            {isExpanded && (
+                              <tr className="pt-history-row">
+                                <td colSpan={7}>
+                                  <InlineHistoryPanel offer={offer} state={hist} onClose={() => setExpandedOfferId(null)} />
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  {hiddenRowCount > 0 && (
+                    <button type="button" className="pt-more-bar" onClick={() => setShowAllRows(true)}>
+                      <span>
+                        展开全部 <span className="tabular">{visibleOffers.length}</span> 条（还有{" "}
+                        <span className="tabular">{hiddenRowCount}</span> 条）
+                      </span>
+                      <ChevronDown size={14} />
+                    </button>
+                  )}
+                </>
               )}
             </div>
-
-            {!loadingOffers && !errorMsg && hiddenRowCount > 0 && (
-              <button type="button" className="pt-more-bar" onClick={() => setShowAllRows(true)}>
-                <span>
-                  展开全部 <span className="tabular">{visibleOffers.length}</span> 条报价（还有{" "}
-                  <span className="tabular">{hiddenRowCount}</span> 条）
-                </span>
-                <ChevronDown size={14} />
-              </button>
-            )}
           </section>
 
           <footer className="pt-footer">
             <div>
-              中立声明：PriceTape（price.ljhboard.cn）仅整理免反爬公开渠道的第三方报价与库存观测，不参与交易、不代收款、不担保售后；下单前请以原站最新价格与质保条款为准。
+              价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（汇率按 1 USD ≈ ¥{USD_CNY_EST} 估算）。
             </div>
             <div className="mono">price.ljhboard.cn</div>
           </footer>
@@ -911,7 +901,7 @@ function InlineHistoryPanel({
   if (state.error) {
     return (
       <div className="pt-history-panel">
-        <div style={{ fontSize: 12, color: "var(--warn)" }}>加载近 30 天记录失败：{state.error}</div>
+        <div style={{ fontSize: 12, color: "var(--warn)" }}>没加载出近 30 天记录：{state.error}</div>
         <div style={{ textAlign: "right" }}>
           <button type="button" className="pt-btn" onClick={onClose}>收起</button>
         </div>
@@ -923,7 +913,7 @@ function InlineHistoryPanel({
   if (points.length === 0) {
     return (
       <div className="pt-history-panel">
-        <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>近 30 天暂无更多变动记录。</div>
+        <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>近 30 天价格没变过。</div>
         <div style={{ textAlign: "right" }}>
           <button type="button" className="pt-btn" onClick={onClose}>收起</button>
         </div>
@@ -948,9 +938,9 @@ function InlineHistoryPanel({
     <div className="pt-history-panel">
       <div className="pt-history-chart">
         <div className="pt-history-head">
-          <strong>近 30 天价格轨迹 · {offer.shop_name}</strong>
+          <strong>近 30 天价格变化 · {offer.shop_name}</strong>
           <span className="mono">
-            低 {formatPrice(min, points[0].currency)} / 高 {formatPrice(max, points[0].currency)}
+            最低 {formatPrice(min, points[0].currency)} / 最高 {formatPrice(max, points[0].currency)}
           </span>
         </div>
         <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} role="img" aria-label="近 30 天价格变化折线图">

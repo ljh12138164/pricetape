@@ -127,7 +127,7 @@ export async function verifyOfferLive(id: number): Promise<VerifyResult> {
     headers: { Accept: "application/json" },
   });
   if (res.status === 429) {
-    throw new Error("核验请求过于频繁，请稍后再试");
+    throw new Error("查得太快了，等几秒再试");
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -169,7 +169,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
 };
 
 export const TIER_LABELS: Record<string, string> = {
-  hot: "5m 热更",
-  warm: "15m 同步",
-  cold: "2h 低频",
+  hot: "每 5 分",
+  warm: "每 15 分",
+  cold: "每 2 小时",
 };

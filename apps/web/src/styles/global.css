@@ -132,18 +132,17 @@ input:focus-visible,
   border-radius: 3px;
 }
 
-/* Workbench Shell */
+/* Workbench Shell — fixed viewport on desktop so filters stay pinned */
 .pt-app {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* Left Quiet Brand Rail */
 .pt-rail {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  height: 100%;
   overflow-y: auto;
   background: var(--rail-bg);
   border-right: 1px solid var(--border);
@@ -305,35 +304,18 @@ input:focus-visible,
   color: var(--ink-muted);
 }
 
-.pt-rail-notice {
-  margin-top: auto;
-  padding: 11px 12px;
-  border-radius: 6px;
-  background: var(--rail-well);
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--ink-secondary);
-}
-
-.pt-rail-notice p {
-  margin: 0 0 6px;
-}
-
-.pt-rail-notice p:last-child {
-  margin-bottom: 0;
-}
-
 /* Right Main Column */
 .pt-column {
   display: flex;
   flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
   min-width: 0;
 }
 
-/* Sticky Command Bar */
+/* Command Bar */
 .pt-header {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
   z-index: 30;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -561,16 +543,19 @@ input:focus-visible,
 
 /* Main Content Area */
 .pt-content {
-  padding: 18px 24px 28px;
+  padding: 16px 24px 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+  min-height: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 /* Unboxed Product Title & Right-Aligned KPI Strip */
 .pt-product-head {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -709,6 +694,10 @@ input:focus-visible,
 
 /* Unified White Ledger Card */
 .pt-ledger-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -718,6 +707,7 @@ input:focus-visible,
 
 /* Integrated Delivery Matrix Tab Strip */
 .pt-matrix-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -778,6 +768,7 @@ input:focus-visible,
 }
 
 .pt-filterbar {
+  flex-shrink: 0;
   padding: 9px 16px;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
@@ -914,9 +905,13 @@ input:focus-visible,
   text-decoration: underline;
 }
 
-/* Clean Horizontal-Ruled Quote Table */
+/* Clean Horizontal-Ruled Quote Table — Dedicated Scroll Container */
 .pt-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   overflow-x: auto;
+  overscroll-behavior: contain;
 }
 
 .pt-table {
@@ -925,8 +920,11 @@ input:focus-visible,
 }
 
 .pt-table th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -1px 0 var(--border);
   padding: 9px 14px;
   font-size: 11px;
   font-weight: 600;
@@ -1364,9 +1362,8 @@ input:focus-visible,
 
 /* Quiet Footer */
 .pt-footer {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  padding-top: 6px;
   font-size: 11.5px;
   color: var(--ink-muted);
   display: flex;
@@ -1400,9 +1397,16 @@ input:focus-visible,
 @media (max-width: 900px) {
   .pt-app {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
   }
   .pt-rail {
     display: none;
+  }
+  .pt-column {
+    height: auto;
+    overflow: visible;
   }
   .pt-header {
     position: static;
@@ -1437,6 +1441,15 @@ input:focus-visible,
   .pt-content {
     padding: 10px 12px 24px;
     gap: 10px;
+    overflow: visible;
+  }
+  .pt-ledger-card {
+    flex: none;
+    overflow: visible;
+  }
+  .pt-table-scroll {
+    flex: none;
+    overflow: visible;
   }
   .pt-product-head {
     flex-direction: column;

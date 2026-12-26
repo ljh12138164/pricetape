@@ -234,10 +234,9 @@ Under `[data-theme="dark"]`, surfaces step down smoothly to Obsidian Canvas (`#0
 
 ## Layout
 
-- **Desktop Workbench Grid (`> 900px`):** Full-bleed 2-column grid `236px minmax(0, 1fr)` (`214px` rail between `901px` and `1080px`). The `#F1F3F6` left rail pins at `position: sticky; top: 0; height: 100vh; overflow-y: auto;` with the neutrality disclosure pushed to the rail floor (`margin-top: auto`).
-- **Top Command Bar:** Sticky `54px` white bar (`padding: 0 24px`) holding a `440px`-max search input, factual cadence summary (`免反爬直连 · 5m–15m 分级刷新 · 点前秒级核验`, hidden `≤ 1240px`), live spot counter, Atom/API links, and 3-mode theme switcher.
-- **Open Product Header + Unified Ledger Card:** Unboxed `flex` benchmark row (`<h1>` + segmented `Plus`/`Pro` + official USD reference on the left; 3 right-aligned KPIs on the right) above a single `8px`-radius white card uniting the Mineral-Teal-underlined delivery matrix tabs, filter toolbar, and horizontal-only ruled table (`9.5px 14px` cells, 9–10 rows inside `1440×900`, 25 initial rows with expand footer).
-- **Mobile Workbench (`≤ 900px`):** Single-column flow; desktop rail hides, command bar unpins (`position: static`), slim 6-brand horizontal bar pins at `top: 0`, subtitle compacts onto 1 line (`11px`, `gap: 5px`), KPIs stack in a 3-column framed strip, delivery tabs scroll edge-to-edge (`padding: 0 10px` on inner list), and quote rows collapse into `8px 12px` stacked cards keeping 3 full offers and primary CTAs cleanly above `390×844`.
+- **Desktop Workbench Grid (`> 900px`):** Full-bleed locked-viewport grid (`236px minmax(0, 1fr)`, `height: 100vh; overflow: hidden;`; `214px` rail between `901px` and `1080px`). The `#F1F3F6` left rail stays fixed with its own `overflow-y: auto` and holds only the brand identity and 6-brand index.
+- **Pinned Chrome & Dedicated Table Scroll:** The `54px` white command bar, open product header + 3-KPI strip, Mineral-Teal-underlined delivery matrix tabs, and filter toolbar all stay fixed (`flex-shrink: 0`) while `.pt-table-scroll` (`flex: 1; min-height: 0; overflow-y: auto`) owns vertical scrolling with sticky table headers (`thead th { position: sticky; top: 0 }`) and resets `scrollTop` to `0` on brand/filter switches.
+- **Mobile Workbench (`≤ 900px`):** Resets to natural document scroll (`height: auto; overflow: visible`); desktop rail hides, command bar unpins (`position: static`), slim 6-brand horizontal bar pins at `top: 0`, subtitle compacts onto 1 line (`11px`, `gap: 5px`), KPIs stack in a 3-column framed strip, delivery tabs scroll edge-to-edge (`padding: 0 10px` on inner list), and quote rows collapse into `8px 12px` stacked cards.
 
 ## Elevation & Depth
 
