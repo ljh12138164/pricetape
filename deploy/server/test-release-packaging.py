@@ -106,6 +106,13 @@ class ReleasePackagingTest(unittest.TestCase):
         self.assertIn('- default', compose)
         self.assertIn('- shared-pg', compose)
 
+    def test_nginx_supports_markdown_negotiation_without_cache_collision(self):
+        nginx = (ROOT / 'deploy/server/price.ljhboard.cn.conf').read_text(encoding='utf-8')
+        self.assertIn('~*text/markdown 1;', nginx)
+        self.assertIn('location @pricetape_md', nginx)
+        self.assertIn('add_header Vary "Accept" always;', nginx)
+        self.assertIn('index\\.md', nginx)
+
 
 if __name__ == '__main__':
     unittest.main()

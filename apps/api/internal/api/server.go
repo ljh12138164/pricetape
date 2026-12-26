@@ -60,6 +60,9 @@ func NewServer(backend Backend, publicSiteURL string, verifyRatePerMin int) *Ser
 func (s *Server) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && wantsMarkdown(r) && s.tryServeMarkdownNegotiated(w, r) {
+			return
+		}
 		s.mux.ServeHTTP(w, r)
 	})
 }
@@ -72,6 +75,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/v1/offers/{id}/verify", s.handleOfferVerify)
 	s.mux.HandleFunc("GET /atom.xml", s.handleAtom)
 	s.mux.HandleFunc("GET /llms.txt", s.handleLLMs)
+	s.mux.HandleFunc("GET /index.md", s.handleMarkdownHome)
+	s.mux.HandleFunc("GET /products/{file}", s.handleMarkdownProductFile)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -292,13 +297,17 @@ func (s *Server) handleLLMs(w http.ResponseWriter, r *http.Request) {
 
 > Real-time AI subscription price comparison across verified public non-WAF stores (ChatGPT, Claude, Cursor, Gemini, Grok, Perplexity). Read-only price index; no checkout or credential storage.
 
+## Markdown Views (AI / Agent Friendly)
+- Send `+"`Accept: text/markdown`"+` on %s/ (or open %s/index.md) for a live Markdown summary and top in-stock quotes.
+- Per-product live Markdown tables: %s/products/{slug}.md (slugs: chatgpt-plus, chatgpt-pro, claude-pro, claude-max, cursor-pro, gemini-pro, grok-premium, perplexity-pro).
+
 ## Public Endpoints
 - GET %s/api/v1/products — Canonical product summaries, official USD anchors, lowest & median CNY in-stock prices.
 - GET %s/api/v1/products/{slug}/offers?in_stock=true&delivery_type=all&include_anomaly=false — Filtered comparable offers.
 - GET %s/api/v1/offers/{id}/history?days=30 — Recorded price and stock change events.
 - POST %s/api/v1/offers/{id}/verify — On-demand single-SKU live verification (60s cooldown, 2.5s timeout, rate limited).
 - GET %s/atom.xml — Recent price drops and restocks (Atom 1.0).
-`, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL)
+`, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL, s.publicSiteURL)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
