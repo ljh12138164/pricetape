@@ -3,14 +3,14 @@
 ## Architecture
 - `apps/api` (`@pricetape/api`): Single Go 1.27 binary serving the read-only JSON API, on-demand single-SKU live stock verifier (`POST /api/v1/offers/{id}/verify`), Atom 1.0 feed (`/atom.xml`), `/llms.txt`, `/health`, and tiered incremental collector against PostgreSQL 18.
 - `apps/web` (`@pricetape/web`): Astro 5 static site (`output: "static"`) + React 19 interactive islands using unified Radix UI (`@radix-ui/react-select`) + Lucide icons + self-hosted `@fontsource/inter` and `@fontsource/jetbrains-mono`. Served directly by host Nginx at `https://price.ljhboard.cn`.
-- `deploy/`: Production ECS deployment bundle (`deploy/compose.yaml`, `deploy/server/price.ljhboard.cn.conf`, `deploy/server/deploy-pricetape`) sharing the host PostgreSQL 18 instance (`rss-site-postgres-1`) with a dedicated database/role.
+- `deploy/`: Production ECS deployment bundle (`deploy/compose.yaml`, `deploy/server/price.ljhboard.cn.conf`, `deploy/server/deploy-pricetape`, `pricetape-deploy-gate`, `pricetape-deploy.sudoers`, `test-release-packaging.py`) synced by `.github/workflows/ci.yml` against the shared host PostgreSQL 18 instance (`rss-site-postgres-1` on `rss-site_database`) and Baota Nginx under `/run/lock/ljhboard-nginx.lock`.
 
 ## Commands (run from repo root)
 - `pnpm db:up`: Start local dev PostgreSQL 18 container (`127.0.0.1:55434`).
 - `pnpm dev`: Launch Go API (`:8091`) and Astro (`:4322`) together via Turborepo.
 - `pnpm collect`: Run a single incremental collection pass across configured sources.
 - `pnpm check`: Run `go vet ./...` and `astro check` via Turborepo.
-- `pnpm test`: Run Go unit tests (`go test ./...`) via Turborepo.
+- `pnpm test`: Run Go (`go test ./...`) and Web unit tests via Turborepo.
 - `pnpm build`: Build Go binary (`apps/api/bin/`) and static Astro site (`apps/web/dist/`).
 
 ## Non-Negotiable Engineering Standards
@@ -32,7 +32,7 @@
 5. **Frontend UI Standards**:
    - Use unified Radix UI components in `apps/web/src/components/ui/` — never raw browser `<select>` elements in application views.
    - Support all 3 theme modes (`light`, `system`, `dark`) via `data-theme` and `color-scheme` with anti-FOUC inline initialization.
-   - Use self-hosted `Inter` + `JetBrains Mono` + CJK system fallback; keep outbound purchase links non-blocking (`target="_blank" rel="noopener noreferrer nofollow"`).
+   - Use self-hosted `Inter` + `JetBrains Mono` + CJK system fallback; keep outbound third-party purchase links safe (`http(s)` only, `target="_blank" rel="noopener noreferrer nofollow"`) with a dismissible daily risk disclaimer dialog (`今日不再提醒`) while preserving modifier/middle-click direct opening.
 6. **Repository Hygiene**:
    - Never commit `.env`, secrets, API keys, or compiled binaries (`apps/api/bin/`, `*.exe`).
    - Keep `apps/api/go.mod` and `apps/api/Dockerfile` aligned on Go 1.27.

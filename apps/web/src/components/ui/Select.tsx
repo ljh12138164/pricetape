@@ -14,10 +14,12 @@ interface SelectProps {
 }
 
 export function Select({ value, onValueChange, options, ariaLabel }: SelectProps) {
+  const selectedLabel = options.find((opt) => opt.value === value)?.label ?? "";
+
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
       <SelectPrimitive.Trigger className="pt-select-trigger" aria-label={ariaLabel}>
-        <SelectPrimitive.Value />
+        <SelectPrimitive.Value>{selectedLabel}</SelectPrimitive.Value>
         <SelectPrimitive.Icon className="pt-select-chevron">
           <ChevronDown size={13} strokeWidth={1.8} />
         </SelectPrimitive.Icon>

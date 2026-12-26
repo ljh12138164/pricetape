@@ -9,12 +9,22 @@
       "cache": false
     },
     "check": {
+      "dependsOn": ["^check"],
       "outputs": []
     },
     "test": {
+      "dependsOn": ["^check"],
       "outputs": []
     },
     "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "../../.env*"],
+      "env": [
+        "PUBLIC_SITE_URL",
+        "GOOGLE_SITE_VERIFICATION",
+        "BING_SITE_VERIFICATION",
+        "BAIDU_SITE_VERIFICATION"
+      ],
       "outputs": ["dist/**", "bin/**"]
     }
   }

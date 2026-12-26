@@ -9,11 +9,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/netip"
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"pricetape/internal/config"
 )
 
 const (
@@ -24,6 +28,7 @@ const (
 var (
 	ErrWAFOrRateLimited = errors.New("upstream returned WAF challenge or rate limit")
 	ErrNonPublicURL     = errors.New("URL must be a public HTTPS endpoint on port 443")
+	ErrTLSHandshake     = errors.New("upstream TLS handshake failed")
 	ErrItemNotFound     = errors.New("item not found at upstream")
 )
 
@@ -52,14 +57,20 @@ type Registry struct {
 	byPlatform map[string]Connector
 }
 
-func NewRegistry(client *SafeClient) *Registry {
+func NewRegistry(client *SafeClient, sources ...config.SourceSeed) *Registry {
 	reg := &Registry{byPlatform: make(map[string]Connector)}
+	schema := NewSchemaOrg(client)
+	for _, src := range sources {
+		if src.Platform == schema.Platform() && len(src.ProductPaths) > 0 {
+			schema.paths[src.BaseURL] = src.ProductPaths
+		}
+	}
 	for _, c := range []Connector{
 		NewDujiaoNext(client),
 		NewACGFaka(client),
 		NewPlatform16688(client),
 		NewMerchantJSON(client),
-		NewSchemaOrg(client),
+		schema,
 		NewWooCommerce(client),
 	} {
 		reg.byPlatform[c.Platform()] = c
@@ -82,7 +93,15 @@ type SafeClient struct {
 func NewSafeClient(timeout time.Duration) *SafeClient {
 	useEnvProxy := strings.EqualFold(strings.TrimSpace(os.Getenv("PRICETAPE_USE_ENV_PROXY")), "true") ||
 		strings.TrimSpace(os.Getenv("PRICETAPE_USE_ENV_PROXY")) == "1"
+	return newSafeClient(timeout, useEnvProxy)
+}
 
+// NewDirectClient always checks DNS at dial time, even if a development proxy is configured.
+func NewDirectClient(timeout time.Duration) *SafeClient {
+	return newSafeClient(timeout, false)
+}
+
+func newSafeClient(timeout time.Duration, useEnvProxy bool) *SafeClient {
 	dialer := &net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}
 	tr := &http.Transport{
 		ForceAttemptHTTP2:     true,
@@ -143,6 +162,15 @@ func NewTestClient(hc *http.Client) *SafeClient {
 }
 
 func (c *SafeClient) ValidateURL(raw string) (*url.URL, error) {
+	return validateURL(raw, c.allowAnyHost)
+}
+
+// ValidatePublicURL applies the production URL policy to an untrusted catalog link.
+func ValidatePublicURL(raw string) (*url.URL, error) {
+	return validateURL(raw, false)
+}
+
+func validateURL(raw string, allowAnyHost bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || strings.ContainsAny(raw, "\r\n\t#") {
 		return nil, ErrNonPublicURL
@@ -151,7 +179,7 @@ func (c *SafeClient) ValidateURL(raw string) (*url.URL, error) {
 	if err != nil || u.Host == "" || u.User != nil {
 		return nil, ErrNonPublicURL
 	}
-	if c.allowAnyHost {
+	if allowAnyHost {
 		if u.Scheme != "http" && u.Scheme != "https" {
 			return nil, ErrNonPublicURL
 		}
@@ -163,7 +191,7 @@ func (c *SafeClient) ValidateURL(raw string) (*url.URL, error) {
 	if p := u.Port(); p != "" && p != "443" {
 		return nil, ErrNonPublicURL
 	}
-	host := strings.ToLower(u.Hostname())
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "" || host == "localhost" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return nil, ErrNonPublicURL
 	}
@@ -171,6 +199,26 @@ func (c *SafeClient) ValidateURL(raw string) (*url.URL, error) {
 		return nil, ErrNonPublicURL
 	}
 	return u, nil
+}
+
+// An EOF during the TLS handshake is distinct from a truncated HTTP response.
+func (c *SafeClient) do(req *http.Request) (*http.Response, error) {
+	var handshakeFailed atomic.Bool
+	trace := &httptrace.ClientTrace{
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) { handshakeFailed.Store(err != nil) },
+	}
+	resp, err := c.httpClient.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+	if err != nil && handshakeFailed.Load() {
+		return nil, fmt.Errorf("%w: %w", ErrTLSHandshake, err)
+	}
+	return resp, err
+}
+
+// Optional metadata may be absent, but a failed connection affects the whole shop.
+func abortAfterMetadataError(ctx context.Context, err error) bool {
+	var transportErr *url.Error
+	return ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrWAFOrRateLimited) ||
+		errors.Is(err, ErrNonPublicURL) || errors.As(err, &transportErr)
 }
 
 func (c *SafeClient) GetJSON(ctx context.Context, rawURL string, dst any) error {
@@ -187,6 +235,14 @@ func (c *SafeClient) GetJSON(ctx context.Context, rawURL string, dst any) error 
 }
 
 func (c *SafeClient) GetHTML(ctx context.Context, rawURL string) (string, error) {
+	return c.getText(ctx, rawURL, "text/html,application/xhtml+xml")
+}
+
+func (c *SafeClient) GetMarkdown(ctx context.Context, rawURL string) (string, error) {
+	return c.getText(ctx, rawURL, "text/markdown")
+}
+
+func (c *SafeClient) getText(ctx context.Context, rawURL, accept string) (string, error) {
 	if _, err := c.ValidateURL(rawURL); err != nil {
 		return "", err
 	}
@@ -195,9 +251,9 @@ func (c *SafeClient) GetHTML(ctx context.Context, rawURL string) (string, error)
 		return "", err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	req.Header.Set("Accept", accept)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", err
 	}
@@ -217,6 +273,10 @@ func (c *SafeClient) GetHTML(ctx context.Context, rawURL string) (string, error)
 		return "", fmt.Errorf("response exceeds %d bytes", MaxResponseBytes)
 	}
 	text := string(body)
+	if accept == "text/markdown" && (strings.HasPrefix(strings.TrimSpace(text), "<") ||
+		strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "html")) {
+		return "", fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
+	}
 	low := strings.ToLower(text)
 	if strings.Contains(low, "just a moment...") || strings.Contains(low, "cf-browser-verification") ||
 		strings.Contains(low, "challenge-platform") || strings.Contains(low, "acw_sc__v2") {
@@ -244,7 +304,7 @@ func (c *SafeClient) PostJSON(ctx context.Context, rawURL string, payload any, d
 }
 
 func (c *SafeClient) doJSON(req *http.Request, dst any) error {
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return err
 	}
@@ -253,8 +313,8 @@ func (c *SafeClient) doJSON(req *http.Request, dst any) error {
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 		return fmt.Errorf("%w: HTTP %d", ErrWAFOrRateLimited, resp.StatusCode)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)
+	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "html") {
+		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
@@ -265,13 +325,14 @@ func (c *SafeClient) doJSON(req *http.Request, dst any) error {
 		return fmt.Errorf("response exceeds %d bytes", MaxResponseBytes)
 	}
 	trimmed := strings.TrimSpace(string(body))
+	if strings.HasPrefix(trimmed, "<") {
+		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)
+	}
 	if trimmed == "" {
 		return fmt.Errorf("empty response body")
-	}
-	// Detect HTML / WAF JS challenge pages immediately and abort without bypassing.
-	ct := strings.ToLower(resp.Header.Get("Content-Type"))
-	if strings.HasPrefix(trimmed, "<") || strings.Contains(ct, "text/html") {
-		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
 	}
 	if err := json.Unmarshal([]byte(trimmed), dst); err != nil {
 		return fmt.Errorf("decode JSON: %w", err)

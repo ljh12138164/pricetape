@@ -3,75 +3,125 @@ package domain
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 )
 
 var excludedKeywords = []string{
 	"接码", "短信验证", "手机验证", "手机号验证", "过验", "辅助验证", "实名", "kyc", "过人脸", "身份认证",
-	"点数充值", "点数包", "点数额度", "codex 点数", "codex点数", "积分充值", "提链", "upi",
+	"点数", "积分", "点购买", "credits", "提链", "upi",
 	"netflix", "奈飞", "disney", "迪士尼", "spotify", "youtube", "hbo", "apple id", "美区id",
 	"虚拟卡", "wildcards", "wildcard", "代付卡", "邮箱号", "谷歌邮箱", "微软邮箱", "outlook", "gmail独享",
 	"api中转", "api额度", "中转key", "api key", "中转站", "逆向api",
 	"白号", "空号", "普通号", "免费号", "普通账号", "3.5账号",
+	"普号", "普號", "自助验证", "学生认证", "学生优惠验证", "sheerid验证", "sheerid 验证", "门户认证", "扫码验证", "领取优惠链接", "仅用于gemini绑卡", "全家桶",
+	"codex-api", "codex api", "claude api", "openai api", "api $", "api充值", "api 额度", "仅json", "僅json",
+	"gift card", "资格号", "套餐升级额度", "额度充值", "额度点", "sms verification",
+	"额度兑换码", "额度包", "刀额度", "邀请额度", "补差升级卡", "优惠码", "镜像",
+	"门户验证", "全自动验证", "试用账号权益", "联系管理", "私信管理",
+	"额度直充", "纯净ip", "仅反代", "教育版账号", "免费资格", "gpt 试用",
+	"注册教程", "plus教程", "提示词", "新手必读", "怎么办", "不是会员", "免费版", "gpt free", "可注册 gpt", "cyber 代过",
 }
 
 var placeholderAnomalyKeywords = []string{
 	"补差价", "差价", "定金", "咨询拍", "拍前联系", "联系客服改价", "测试商品", "勿拍", "运费",
 }
 
-// ClassifyProduct maps a raw listing to one of our canonical AI subscription slugs,
-// returning "" if the listing is unrelated or not an AI subscription offer.
+var planPattern = regexp.MustCompile(`plus|pro(?:[^a-z]|$)|max|ultra|premium|(?:^|[^a-z])go(?:[^a-z]|$)|(?:5|10|20|25|50)[x×]|(?:100|200|500) *(?:美刀|刀|美元|美金|\$)`)
+
+var bundledFlowCredits = regexp.MustCompile(`[|｜(（+＋]\s*\d[\d,]*\s*flow\s*积分\s*([|｜)）]|$)`)
+
+// ClassifyProduct prefers an explicit SKU over the listing's other advertised plans.
+// A category may supply a missing brand, but never the plan or exclusions.
 func ClassifyProduct(title, variant, category string) string {
-	text := strings.ToLower(strings.TrimSpace(title + " " + variant + " " + category))
-	if text == "" {
+	title, variant = strings.ToLower(title), strings.ToLower(variant)
+	// Ignore a separate allowance field only on an explicit Ultra subscription.
+	if containsAny(title, "gemini ultra", "google ai ultra") && containsAny(title, "独享", "订阅") {
+		title = bundledFlowCredits.ReplaceAllString(title, " ")
+	}
+	text := title + " " + variant
+	if containsAny(text, excludedKeywords...) {
 		return ""
 	}
-	for _, ex := range excludedKeywords {
-		if strings.Contains(text, ex) {
-			return ""
+	plan := planPattern.FindString(variant)
+	if plan == "" {
+		if variant != "" && strings.Contains(title, "plus") && strings.Contains(title, "pro") {
+			return "" // Multi-plan listing with an unrelated or unspecified SKU
 		}
+		plan = planPattern.FindString(title)
 	}
 
-	// Perplexity
-	if strings.Contains(text, "perplexity") || strings.Contains(text, "pplx") {
-		return "perplexity-pro"
+	family := productFamily(variant)
+	if family == "" || containsAny(title, "三合一", "联合订阅", "组合套餐") {
+		family = productFamily(strings.ReplaceAll(title, "用不了cursor", ""))
 	}
-	// Cursor
-	if strings.Contains(text, "cursor") {
-		return "cursor-pro"
+	if family == "" && plan != "" && !containsAny(text, "反重力", "antigravity") {
+		family = productFamily(strings.ToLower(category))
 	}
-	// Grok / SuperGrok
-	if strings.Contains(text, "grok") || strings.Contains(text, "supergrok") {
-		return "grok-premium"
-	}
-	// Gemini / Google AI Pro / Ultra
-	if strings.Contains(text, "gemini") || strings.Contains(text, "google ai") || strings.Contains(text, "google one ai") {
-		return "gemini-pro"
-	}
-	// Claude Pro / Max
-	if strings.Contains(text, "claude") || strings.Contains(text, "anthropic") {
-		if strings.Contains(text, "max") || strings.Contains(text, "5x") || strings.Contains(text, "20x") {
-			return "claude-max"
-		}
-		return "claude-pro"
-	}
-	// ChatGPT Plus / Pro / Team / Business (exclude lower ChatGPT Go tier)
-	if strings.Contains(text, "chatgpt") || strings.Contains(text, "openai") || strings.Contains(text, "gpt plus") ||
-		strings.Contains(text, "gpt-plus") || strings.Contains(text, "gpt pro") || strings.Contains(text, "gpt-pro") ||
-		strings.Contains(text, "gpt team") || strings.Contains(text, "gpt-team") || strings.Contains(text, "gpt4") ||
-		strings.Contains(text, "gpt-4") || strings.Contains(text, "gpt5") || strings.Contains(text, "gpt-5") ||
-		(strings.Contains(text, "gpt") && (strings.Contains(text, "plus") || strings.Contains(text, "pro") || strings.Contains(text, "team") || strings.Contains(text, "代充") || strings.Contains(text, "成品") || strings.Contains(text, "订阅") || strings.Contains(text, "会员"))) {
-		if (strings.Contains(text, "chatgpt go") || strings.Contains(text, "gpt go") || strings.Contains(text, "gpt-go")) &&
-			!strings.Contains(text, "plus") && !strings.Contains(text, "pro") {
+
+	switch family {
+	case "chatgpt":
+		if strings.Contains(plan, "go") || (plan == "" && !containsAny(text, "gpt", "openai")) {
 			return ""
 		}
-		if strings.Contains(text, "pro") && !strings.Contains(text, "plus") {
+		if containsAny(text, "team", "business") {
+			return "chatgpt-plus"
+		}
+		if strings.HasPrefix(plan, "pro") || (plan != "" && plan[0] >= '0' && plan[0] <= '9') {
 			return "chatgpt-pro"
 		}
 		return "chatgpt-plus"
+	case "claude":
+		if plan == "ultra" || (strings.Contains(text, "桌面版") && !containsAny(text, "pro", "max")) {
+			return ""
+		}
+		if plan == "max" || plan == "5x" || plan == "20x" || plan == "5×" || plan == "20×" {
+			return "claude-max"
+		}
+		return "claude-pro"
+	case "gemini":
+		if plan == "plus" {
+			return ""
+		}
+		return "gemini-pro"
+	case "cursor":
+		if containsAny(text, "x 订阅", "x订阅") {
+			return ""
+		}
+		return "cursor-pro"
+	case "grok":
+		return "grok-premium"
+	case "perplexity":
+		if plan == "max" {
+			return ""
+		}
+		return "perplexity-pro"
 	}
 	return ""
+}
+
+func productFamily(text string) string {
+	family := ""
+	for _, brand := range []struct {
+		name    string
+		aliases []string
+	}{
+		{"chatgpt", []string{"gpt", "openai", "codex"}},
+		{"claude", []string{"claude", "anthropic", "克劳德"}},
+		{"gemini", []string{"gemini", "google ai", "google one ai"}},
+		{"cursor", []string{"cursor"}},
+		{"grok", []string{"grok", "x premium"}},
+		{"perplexity", []string{"perplexity", "pplx"}},
+	} {
+		if containsAny(text, brand.aliases...) {
+			if family != "" {
+				return "mixed"
+			}
+			family = brand.name
+		}
+	}
+	return family
 }
 
 // ClassifyDelivery extracts a normalized delivery form from listing text.

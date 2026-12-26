@@ -3,7 +3,6 @@ package connectors
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -63,7 +62,7 @@ func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawI
 	categories := make(map[int]string)
 	var catResp acgCategoryResp
 	if err := a.client.GetJSON(ctx, origin+"/user/api/index/data", &catResp); err != nil {
-		if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		if abortAfterMetadataError(ctx, err) {
 			return "", nil, err
 		}
 	} else if catResp.Code == 200 {

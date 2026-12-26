@@ -97,7 +97,7 @@ func (m *MemStore) ListDueShops(_ context.Context, all bool) ([]domain.Shop, err
 		if !sh.Enabled {
 			continue
 		}
-		if all || !sh.NextCollectAt.After(now) {
+		if (all && sh.ConsecutiveFails == 0) || !sh.NextCollectAt.After(now) {
 			out = append(out, sh)
 		}
 	}
@@ -149,6 +149,7 @@ func (m *MemStore) UpsertShopOffers(
 		if id, ok := m.offerByKey[key]; ok {
 			rec := m.offers[id]
 			old := rec.offer
+			affected[old.ProductSlug] = struct{}{}
 			ev := detectChangeEvent(old.Price, in.Price, old.Currency, in.Currency, old.InStock, in.InStock)
 			if ev != "" {
 				outcome.AnyChanged = true
@@ -381,7 +382,7 @@ func (m *MemStore) ListProductOffers(_ context.Context, f OfferFilter) ([]domain
 
 	var out []domain.Offer
 	for _, rec := range m.offers {
-		if !rec.isActive || rec.offer.ProductSlug != f.ProductSlug {
+		if !rec.isActive || rec.offer.ProductSlug != f.ProductSlug || (f.AfterID != nil && rec.offer.ID <= *f.AfterID) {
 			continue
 		}
 		of := m.hydratedOfferLocked(rec.offer)
@@ -408,6 +409,9 @@ func (m *MemStore) ListProductOffers(_ context.Context, f OfferFilter) ([]domain
 
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if f.AfterID != nil {
+			return a.ID < b.ID
+		}
 		switch f.Sort {
 		case "freshest":
 			ta, tb := freshTime(a), freshTime(b)

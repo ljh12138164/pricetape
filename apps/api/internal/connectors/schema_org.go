@@ -9,8 +9,10 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var jsonLDScriptRe = regexp.MustCompile(`(?is)<script[^>]*type=["']application/ld\+json["'][^>]*>(.*?)</script>`)
@@ -18,36 +20,80 @@ var jsonLDScriptRe = regexp.MustCompile(`(?is)<script[^>]*type=["']application/l
 // SchemaOrg extracts public Product / Service / Offer catalogs from standard Schema.org JSON-LD blocks.
 type SchemaOrg struct {
 	client *SafeClient
+	paths  map[string][]string
 }
 
 func NewSchemaOrg(client *SafeClient) *SchemaOrg {
-	return &SchemaOrg{client: client}
+	return &SchemaOrg{client: client, paths: make(map[string][]string)}
 }
 
 func (s *SchemaOrg) Platform() string { return "schema-org" }
 
 func (s *SchemaOrg) FetchShop(ctx context.Context, baseURL string) (string, []RawItem, error) {
+	name, items, err := s.fetchPage(ctx, baseURL, "")
+	if err != nil {
+		return "", nil, err
+	}
+	for _, path := range s.paths[baseURL] {
+		select {
+		case <-ctx.Done():
+			return "", nil, ctx.Err()
+		case <-time.After(400 * time.Millisecond):
+		}
+		_, extra, err := s.fetchPage(ctx, baseURL, path)
+		if err != nil {
+			return "", nil, fmt.Errorf("product page %q: %w", path, err)
+		}
+		items = append(items, extra...)
+	}
+	return name, items, nil
+}
+
+// Additional pages are fixed same-origin product slugs from the local catalog.
+var schemaProductPath = regexp.MustCompile(`^(/[a-zA-Z0-9_-]+)+(/|\.html)?$`)
+
+func (s *SchemaOrg) fetchPage(ctx context.Context, baseURL, path string) (string, []RawItem, error) {
 	u, err := s.client.ValidateURL(baseURL)
 	if err != nil {
 		return "", nil, err
 	}
 	origin := strings.TrimRight(u.Scheme+"://"+u.Host, "/")
-	pageHTML, err := s.client.GetHTML(ctx, baseURL)
+	pageURL := baseURL
+	if path != "" {
+		if !schemaProductPath.MatchString(path) || !slices.Contains(s.paths[baseURL], path) {
+			return "", nil, ErrNonPublicURL
+		}
+		pageURL = origin + path
+	}
+	pageHTML, err := s.client.GetHTML(ctx, pageURL)
 	if err != nil {
 		return "", nil, err
 	}
 
-	shopName, items := parseSchemaOrgHTML(origin, baseURL, pageHTML)
+	shopName, items := parseSchemaOrgHTML(origin, pageURL, pageHTML)
+	if len(s.paths[baseURL]) > 0 && len(items) == 0 {
+		// Refuse incomplete multi-page snapshots so the last good offers survive.
+		return "", nil, fmt.Errorf("%w: missing Schema.org offers", ErrWAFOrRateLimited)
+	}
+	if path != "" {
+		for i := range items {
+			items[i].VerifyRef = path
+		}
+	}
 	return shopName, items, nil
 }
 
 func (s *SchemaOrg) VerifyItem(ctx context.Context, baseURL, verifyRef, sourceKey string) (*RawItem, error) {
-	_, items, err := s.FetchShop(ctx, baseURL)
+	path := ""
+	if strings.HasPrefix(verifyRef, "/") {
+		path = verifyRef
+	}
+	_, items, err := s.fetchPage(ctx, baseURL, path)
 	if err != nil {
 		return nil, err
 	}
 	for i := range items {
-		if items[i].SourceKey == sourceKey || items[i].VerifyRef == verifyRef {
+		if items[i].SourceKey == sourceKey || (path == "" && items[i].VerifyRef == verifyRef) {
 			return &items[i], nil
 		}
 	}
@@ -74,7 +120,54 @@ func parseSchemaOrgHTML(origin, pageURL, pageHTML string) (string, []RawItem) {
 		}
 		walkSchemaNode(doc, origin, pageURL, &shopName, &items, seen)
 	}
+	if origin == "https://5buyai.com" {
+		items = fiveBuySubscriptions(items, pageURL, pageHTML)
+	}
 	return shopName, items
+}
+
+var (
+	fiveBuyOption = regexp.MustCompile(`<div\s[^<>]*?\bclass="specification-btn(?:\s[^"]*)?"[^<>]*>`)
+	fiveBuyAttr   = regexp.MustCompile(`\sdata-(name|price|soldout|bundle|use-usd-price)="([^"]*)"`)
+	fiveBuyPlan   = regexp.MustCompile(`(?i)(plus|pro|max|ultra)`)
+)
+
+// The aggregate also covers basic accounts, top-ups and verification fees.
+// Use only separately priced subscription options shown on the public page.
+func fiveBuySubscriptions(products []RawItem, pageURL, pageHTML string) []RawItem {
+	if len(products) != 1 || products[0].Currency != "CNY" {
+		return nil
+	}
+	var items []RawItem
+	for _, tag := range fiveBuyOption.FindAllString(pageHTML, -1) {
+		attr := make(map[string]string)
+		for _, m := range fiveBuyAttr.FindAllStringSubmatch(tag, -1) {
+			attr[m[1]] = strings.TrimSpace(html.UnescapeString(m[2]))
+		}
+		name := attr["name"]
+		if !fiveBuyPlan.MatchString(name) || (!strings.Contains(name, "会员") && !strings.HasPrefix(name, "首月Plus 账号")) ||
+			attr["bundle"] != "" || attr["use-usd-price"] == "true" {
+			continue
+		}
+		price, ok := parseSchemaPrice(attr["price"])
+		if !ok {
+			continue
+		}
+		soldOut := attr["soldout"] == "1" || strings.Contains(tag, "specification-btn--soldout") || strings.Contains(name, "缺货")
+		name = strings.NewReplacer("（缺货）", "", "，缺货", "").Replace(name)
+		ref := schemaItemRef(pageURL + "|" + name)
+		items = append(items, RawItem{
+			SourceKey: "schema:" + ref, VerifyRef: ref, SourceURL: pageURL,
+			Title: strings.Replace(products[0].Title, "账号或会员订阅", "会员订阅", 1), VariantName: name,
+			Price: price, Currency: "CNY", InStock: products[0].InStock && !soldOut,
+		})
+	}
+	return items
+}
+
+func schemaItemRef(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:8])
 }
 
 func walkSchemaNode(node any, origin, pageURL string, shopName *string, items *[]RawItem, seen map[string]struct{}) {
@@ -151,8 +244,7 @@ func extractSchemaProduct(m map[string]any, origin, pageURL string, items *[]Raw
 		} else if len(offersRaw) > 1 {
 			keySeed = fmt.Sprintf("%s|#%d", keySeed, idx)
 		}
-		sum := sha256.Sum256([]byte(keySeed))
-		shortHash := hex.EncodeToString(sum[:8])
+		shortHash := schemaItemRef(keySeed)
 		sourceKey := "schema:" + shortHash
 		if _, dup := seen[sourceKey]; dup {
 			continue

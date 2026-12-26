@@ -1,7 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -27,7 +25,10 @@ import {
   type Offer,
   type ProductSummary,
 } from "../lib/api";
-import { Select } from "./ui/Select";
+import { filterOffers, matchesDelivery, minimumCny } from "../lib/offerFilters";
+import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclaimer";
+import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
+import { DELIVERY_OPTIONS, INITIAL_FILTERS, QuoteFilters } from "./QuoteFilters";
 import { ThemeToggle } from "./ThemeToggle";
 
 const USD_CNY_EST = 7.25;
@@ -50,33 +51,6 @@ const BRAND_TRACKS = [
   { key: "Google", label: "Gemini", slugs: ["gemini-pro"] },
   { key: "xAI", label: "Grok", slugs: ["grok-premium"] },
   { key: "Perplexity", label: "Perplexity", slugs: ["perplexity-pro"] },
-];
-
-const DELIVERY_BUCKETS = [
-  { value: "all", label: "全部", short: "全部" },
-  { value: "direct_recharge", label: "直充代充", short: "直充代充" },
-  { value: "finished_account", label: "独享成品号", short: "成品号" },
-  { value: "semi_finished_account", label: "半成品 / Token", short: "半成品" },
-  { value: "card_code", label: "卡密兑换", short: "卡密" },
-  { value: "team_seat", label: "Team 席位", short: "Team 席位" },
-  { value: "shared_pool", label: "拼车共享", short: "拼车" },
-  { value: "other", label: "其他", short: "其他" },
-];
-
-const PLATFORM_OPTIONS = [
-  { value: "all", label: "全部来源" },
-  { value: "dujiao-next", label: "Dujiao-Next" },
-  { value: "acg-faka", label: "ACG-Faka" },
-  { value: "schema-org", label: "Schema.org" },
-  { value: "woocommerce", label: "WooCommerce" },
-  { value: "16688", label: "16688" },
-  { value: "merchant-json", label: "商家 Feed" },
-];
-
-const SORT_OPTIONS = [
-  { value: "price_asc", label: "价格从低到高" },
-  { value: "freshest", label: "刚更新优先" },
-  { value: "price_desc", label: "价格从高到低" },
 ];
 
 const EVENT_LABELS: Record<string, string> = {
@@ -107,15 +81,14 @@ export function PriceBoard() {
   const [loadingOffers, setLoadingOffers] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>("");
 
-  const [deliveryType, setDeliveryType] = useState<string>("all");
-  const [platform, setPlatform] = useState<string>("all");
-  const [sort, setSort] = useState<string>("price_asc");
-  const [inStockOnly, setInStockOnly] = useState<boolean>(true);
-  const [includeAnomaly, setIncludeAnomaly] = useState<boolean>(false);
-  const [query, setQuery] = useState<string>("");
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const { deliveryType, sort, query } = filters;
+  const updateFilters = (patch: Partial<typeof INITIAL_FILTERS>) => setFilters((prev) => ({ ...prev, ...patch }));
+  const [timeTick, setTimeTick] = useState(0);
 
   const [verifyMap, setVerifyMap] = useState<Record<number, VerifyState>>({});
   const [expandedOfferId, setExpandedOfferId] = useState<number | null>(null);
+  const [jumpOffer, setJumpOffer] = useState<Offer | null>(null);
   const [historyMap, setHistoryMap] = useState<Record<number, HistoryCacheState>>({});
   const [showAllRows, setShowAllRows] = useState<boolean>(false);
   const historyReqRef = useRef<Record<number, number>>({});
@@ -183,62 +156,47 @@ export function PriceBoard() {
 
   useEffect(() => {
     tableScrollRef.current?.scrollTo({ top: 0 });
-  }, [activeSlug, deliveryType, platform, sort, inStockOnly, includeAnomaly]);
+  }, [activeSlug, filters]);
 
   useEffect(() => {
-    if (expandedOfferId == null) return;
+    if (filters.minutes === "all") return;
+    const timer = window.setInterval(() => setTimeTick((n) => n + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, [filters.minutes]);
+
+  useEffect(() => {
+    if (expandedOfferId == null || jumpOffer != null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setExpandedOfferId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [expandedOfferId]);
-
-  const deliveryLadder = useMemo(() => {
-    const map = new Map<string, { count: number; lowest: number | null }>();
-    for (const b of DELIVERY_BUCKETS) {
-      map.set(b.value, { count: 0, lowest: null });
-    }
-    for (const of of rawOffers) {
-      if (!of.in_stock || of.is_anomaly) continue;
-      const allBucket = map.get("all")!;
-      allBucket.count++;
-      if (of.currency === "CNY" && (allBucket.lowest == null || of.price < allBucket.lowest)) {
-        allBucket.lowest = of.price;
-      }
-      const bucket = map.get(of.delivery_type) || map.get("other")!;
-      bucket.count++;
-      if (of.currency === "CNY" && (bucket.lowest == null || of.price < bucket.lowest)) {
-        bucket.lowest = of.price;
-      }
-    }
-    return DELIVERY_BUCKETS.map((b) => ({
-      ...b,
-      count: map.get(b.value)?.count ?? 0,
-      lowest: map.get(b.value)?.lowest ?? null,
-    }));
-  }, [rawOffers]);
+  }, [expandedOfferId, jumpOffer]);
 
   const directLowestCNY = useMemo(
-    () => deliveryLadder.find((d) => d.value === "direct_recharge")?.lowest ?? null,
-    [deliveryLadder],
+    () => minimumCny(rawOffers.filter((o) => o.delivery_type === "direct_recharge")),
+    [rawOffers],
   );
 
-  const visibleOffers = useMemo(() => {
-    const kw = query.trim().toLowerCase();
-    const filtered = rawOffers.filter((of) => {
-      if (inStockOnly && !of.in_stock) return false;
-      if (!includeAnomaly && of.is_anomaly) return false;
-      if (deliveryType !== "all" && of.delivery_type !== deliveryType) return false;
-      if (platform !== "all" && of.platform !== platform) return false;
-      if (kw) {
-        const hay = `${of.title} ${of.variant_name} ${of.shop_name} ${of.warranty_label}`.toLowerCase();
-        if (!hay.includes(kw)) return false;
-      }
-      return true;
-    });
+  const eligibleOffers = useMemo(() => filterOffers(rawOffers, filters), [rawOffers, filters, timeTick]);
 
-    const sorted = [...filtered];
+  const anomalyCount = useMemo(() => {
+    const anomalies = rawOffers.filter((o) => o.is_anomaly && matchesDelivery(o.delivery_type, deliveryType));
+    return filterOffers(anomalies, { ...filters, includeAnomaly: true }).length;
+  }, [rawOffers, filters, deliveryType, timeTick]);
+
+  const deliveryLadder = useMemo(() => {
+    const accountType = matchesDelivery(deliveryType, "account") ? deliveryType : "account";
+    return DELIVERY_OPTIONS
+      .filter((b) => b.value === accountType || (b.value !== "account" && !matchesDelivery(b.value, "account")))
+      .map((b) => {
+        const rows = eligibleOffers.filter((o) => matchesDelivery(o.delivery_type, b.value));
+        return { ...b, count: rows.length, lowest: minimumCny(rows) };
+      });
+  }, [eligibleOffers, deliveryType]);
+
+  const visibleOffers = useMemo(() => {
+    const sorted = eligibleOffers.filter((o) => matchesDelivery(o.delivery_type, deliveryType));
     sorted.sort((a, b) => {
       if (sort === "freshest") {
         const dt = Date.parse(fresherTimestamp(b)) - Date.parse(fresherTimestamp(a));
@@ -254,7 +212,7 @@ export function PriceBoard() {
       return Date.parse(b.last_observed_at) - Date.parse(a.last_observed_at);
     });
     return sorted;
-  }, [rawOffers, inStockOnly, includeAnomaly, deliveryType, platform, query, sort]);
+  }, [eligibleOffers, deliveryType, sort]);
 
   const displayedOffers = useMemo(() => {
     if (showAllRows || query.trim() !== "") return visibleOffers;
@@ -263,17 +221,10 @@ export function PriceBoard() {
 
   const hiddenRowCount = Math.max(0, visibleOffers.length - displayedOffers.length);
 
-  const hasActiveFilters =
-    deliveryType !== "all" || platform !== "all" || !inStockOnly || includeAnomaly || query.trim() !== "";
+  const hasActiveFilters = (Object.keys(INITIAL_FILTERS) as (keyof typeof INITIAL_FILTERS)[])
+    .some((key) => filters[key] !== INITIAL_FILTERS[key]);
 
-  const resetFilters = () => {
-    setDeliveryType("all");
-    setPlatform("all");
-    setInStockOnly(true);
-    setIncludeAnomaly(false);
-    setQuery("");
-    setSort("price_asc");
-  };
+  const resetFilters = () => setFilters(INITIAL_FILTERS);
 
   const handleVerify = async (offer: Offer) => {
     setVerifyMap((prev) => ({ ...prev, [offer.id]: { loading: true } }));
@@ -336,8 +287,9 @@ export function PriceBoard() {
 
   const selectBrand = (slug: string) => {
     if (slug !== activeSlug) {
+      setRawOffers([]);
       setActiveSlug(slug);
-      setDeliveryType("all");
+      updateFilters({ deliveryType: "all", shop: "all", region: "all", multiplier: "all" });
     }
   };
 
@@ -411,7 +363,7 @@ export function PriceBoard() {
                 type="search"
                 className="pt-search-input"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => updateFilters({ query: e.target.value })}
                 placeholder="搜商品、店铺或关键词..."
                 aria-label="搜索商品"
               />
@@ -419,7 +371,7 @@ export function PriceBoard() {
                 <button
                   type="button"
                   className="pt-search-clear"
-                  onClick={() => setQuery("")}
+                  onClick={() => updateFilters({ query: "" })}
                   aria-label="清除搜索"
                 >
                   <X size={13} />
@@ -550,8 +502,8 @@ export function PriceBoard() {
             <div className="pt-matrix-bar">
               <div className="pt-matrix-list" role="tablist" aria-label="按购买方式筛选">
                 {deliveryLadder.map((b) => {
-                  if (b.value !== "all" && b.count === 0) return null;
                   const active = deliveryType === b.value;
+                  if (!active && b.value !== "all" && b.count === 0) return null;
                   return (
                     <button
                       key={b.value}
@@ -559,7 +511,7 @@ export function PriceBoard() {
                       role="tab"
                       aria-selected={active}
                       className={`pt-matrix-tab ${active ? "active" : ""}`}
-                      onClick={() => setDeliveryType(b.value)}
+                      onClick={() => updateFilters({ deliveryType: b.value })}
                     >
                       <span>{b.short}</span>
                       <span className="pt-matrix-cnt tabular">({b.count})</span>
@@ -571,7 +523,7 @@ export function PriceBoard() {
                 })}
               </div>
               <div className="pt-result-meta">
-                <span>
+                <span aria-live="polite" aria-atomic="true">
                   共 <strong className="tabular">{visibleOffers.length}</strong> 条
                 </span>
                 {hasActiveFilters && (
@@ -582,33 +534,7 @@ export function PriceBoard() {
               </div>
             </div>
 
-            <div className="pt-filterbar">
-              <div className="pt-filter-group">
-                <Select value={platform} onValueChange={setPlatform} options={PLATFORM_OPTIONS} ariaLabel="商品来源" />
-                <Select value={sort} onValueChange={setSort} options={SORT_OPTIONS} ariaLabel="排序方式" />
-
-                <button
-                  type="button"
-                  className={`pt-toggle ${inStockOnly ? "active" : ""}`}
-                  onClick={() => setInStockOnly((v) => !v)}
-                >
-                  <CheckCircle2 size={13} strokeWidth={2} />
-                  仅看有货
-                </button>
-
-                <button
-                  type="button"
-                  className={`pt-toggle warn ${includeAnomaly ? "active" : ""}`}
-                  onClick={() => setIncludeAnomaly((v) => !v)}
-                  title="默认隐藏明显偏低或占位商品，点击可查看"
-                >
-                  <AlertTriangle size={13} strokeWidth={2} />
-                  <span>
-                    异常价 (<span className="tabular">{activeProduct?.anomaly_count ?? 0}</span>)
-                  </span>
-                </button>
-              </div>
-            </div>
+            <QuoteFilters offers={rawOffers} filters={filters} onChange={updateFilters} anomalyCount={anomalyCount} />
 
             <div className="pt-table-scroll" ref={tableScrollRef}>
               {loadingOffers ? (
@@ -702,6 +628,7 @@ export function PriceBoard() {
                             ? Math.round(((offer.price - officialCNYRef) / officialCNYRef) * 100)
                             : null;
                         const isDirect = offer.delivery_type === "direct_recharge";
+                      const outboundHref = parseOutboundTarget(offer.source_url).href;
 
                         return (
                           <Fragment key={offer.id}>
@@ -793,15 +720,27 @@ export function PriceBoard() {
 
                               <td className="pt-actions-cell">
                                 <div className="pt-btn-row">
-                                  <a
-                                    className={`pt-btn ${isTopDeal ? "primary" : "primary-outline"}`}
-                                    href={offer.source_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer nofollow"
-                                  >
-                                    去店铺
-                                    <ChevronRight size={13} strokeWidth={2.2} />
-                                  </a>
+                                  {outboundHref ? (
+                                    <a
+                                      className={`pt-btn ${isTopDeal ? "primary" : "primary-outline"}`}
+                                      href={outboundHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer nofollow"
+                                      onClick={(e) => {
+                                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                                        if (isJumpDisclaimerSkipped()) return;
+                                        e.preventDefault();
+                                        setJumpOffer(offer);
+                                      }}
+                                    >
+                                      去店铺
+                                      <ChevronRight size={13} strokeWidth={2.2} />
+                                    </a>
+                                  ) : (
+                                    <button type="button" className="pt-btn" disabled>
+                                      链接无效
+                                    </button>
+                                  )}
 
                                   {offer.shop_verifiable && (
                                     <button
@@ -870,6 +809,8 @@ export function PriceBoard() {
           </footer>
         </main>
       </div>
+
+      <OutboundDisclaimerDialog offer={jumpOffer} onClose={() => setJumpOffer(null)} />
     </div>
   );
 }

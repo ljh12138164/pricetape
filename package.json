@@ -12,6 +12,7 @@
     "dev:api": "pnpm --filter @pricetape/api dev",
     "dev:web": "pnpm --filter @pricetape/web dev",
     "collect": "pnpm --filter @pricetape/api collect",
+    "discover": "pnpm --silent --filter @pricetape/api discover",
     "check": "turbo run check",
     "test": "turbo run test",
     "build": "turbo run build",

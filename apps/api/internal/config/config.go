@@ -22,13 +22,14 @@ type ProductSeed struct {
 }
 
 type SourceSeed struct {
-	Token      string `yaml:"token"`
-	Name       string `yaml:"name"`
-	Platform   string `yaml:"platform"`
-	BaseURL    string `yaml:"base_url"`
-	Tier       string `yaml:"tier"`
-	Verifiable bool   `yaml:"verifiable"`
-	Enabled    bool   `yaml:"enabled"`
+	Token        string   `yaml:"token"`
+	Name         string   `yaml:"name"`
+	Platform     string   `yaml:"platform"`
+	BaseURL      string   `yaml:"base_url"`
+	ProductPaths []string `yaml:"product_paths,omitempty"`
+	Tier         string   `yaml:"tier"`
+	Verifiable   bool     `yaml:"verifiable"`
+	Enabled      bool     `yaml:"enabled"`
 }
 
 type CatalogFile struct {

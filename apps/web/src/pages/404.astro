@@ -2,7 +2,11 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout title="页面未找到 — PriceTape">
+<BaseLayout
+  title="页面未找到 — PriceTape"
+  description="你访问的 PriceTape 页面不存在或链接已失效。"
+  noindex={true}
+>
   <div style="max-width:480px;margin:96px auto;padding:32px 28px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow-card);text-align:center;">
     <h1 style="font-size:22px;font-weight:700;letter-spacing:-0.02em;margin:0 0 8px;">404 · 页面不存在</h1>
     <p style="color:var(--ink-secondary);margin:0 0 20px;">这个页面不存在，或者链接已经失效。</p>

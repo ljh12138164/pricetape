@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "go run ./cmd/pricetape serve",
     "collect": "go run ./cmd/pricetape collect",
+    "discover": "go run ./cmd/pricetape discover",
     "check": "go vet ./...",
     "test": "go test ./...",
     "build": "go build -o bin/ ./cmd/pricetape"

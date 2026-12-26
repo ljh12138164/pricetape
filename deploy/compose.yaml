@@ -1,27 +1,32 @@
-# Production compose for Beijing ECS sharing rss-site-postgres-1 (PG18)
+name: pricetape
+
+# Production compose for Beijing ECS sharing rss-site-postgres-1 (PG18 on rss-site_database)
 services:
   api:
-    image: ${PRICETAPE_API_IMAGE:-pricetape-api:latest}
-    container_name: pricetape-api
+    image: pricetape-api:${IMAGE_TAG:?}
+    pull_policy: never
     restart: unless-stopped
+    mem_limit: 96m
+    memswap_limit: 128m
     env_file:
       - .env
     environment:
-      HTTP_ADDR: 0.0.0.0:8091
+      HTTP_ADDR: ":8091"
       SOURCES_CONFIG: /app/config/sources.yaml
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://price.ljhboard.cn}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+    networks:
+      - shared-pg
     ports:
       - "127.0.0.1:18091:8091"
-    mem_limit: 96m
-    cpus: "0.50"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8091/health"]
-      interval: 30s
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8091/health || exit 1"]
+      interval: 15s
+      start_period: 15s
       timeout: 5s
-      retries: 3
-    networks:
-      - shared_pg
+      retries: 6
 
 networks:
-  shared_pg:
+  shared-pg:
     external: true
-    name: rss-site_default
+    name: rss-site_database

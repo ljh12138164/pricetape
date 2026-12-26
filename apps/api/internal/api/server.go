@@ -33,6 +33,7 @@ type OfferQuery struct {
 	Query          string
 	Sort           string
 	Limit          int
+	AfterID        *int64
 }
 
 type Server struct {
@@ -110,6 +111,9 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
 	filter := OfferQuery{
 		ProductSlug:    slug,
 		DeliveryType:   strings.TrimSpace(q.Get("delivery_type")),
@@ -119,6 +123,14 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 		Query:          strings.TrimSpace(q.Get("q")),
 		Sort:           strings.TrimSpace(q.Get("sort")),
 		Limit:          limit,
+	}
+	if q.Has("after_id") {
+		id, err := strconv.ParseInt(q.Get("after_id"), 10, 64)
+		if err != nil || id < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid after_id"})
+			return
+		}
+		filter.AfterID = &id
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -132,11 +144,15 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 		offers = []domain.Offer{}
 	}
 	w.Header().Set("Cache-Control", "public, max-age=10")
-	writeJSON(w, http.StatusOK, map[string]any{
+	page := map[string]any{
 		"product_slug": slug,
 		"count":        len(offers),
 		"offers":       offers,
-	})
+	}
+	if filter.AfterID != nil && len(offers) == limit {
+		page["next_after_id"] = offers[len(offers)-1].ID
+	}
+	writeJSON(w, http.StatusOK, page)
 }
 
 func (s *Server) handleOfferHistory(w http.ResponseWriter, r *http.Request) {

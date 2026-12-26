@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -39,6 +40,7 @@ func (b *appBackend) ListProductOffers(ctx context.Context, q api.OfferQuery) ([
 		Query:          q.Query,
 		Sort:           q.Sort,
 		Limit:          q.Limit,
+		AfterID:        q.AfterID,
 	})
 }
 func (b *appBackend) GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error) {
@@ -67,6 +69,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if cmd == "discover" {
+		if err := runDiscovery(ctx, cfg.Catalog.Sources, os.Args[2:], os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "discovery failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	store, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.Error("open db failed", "err", err)
@@ -89,7 +99,7 @@ func main() {
 	}
 
 	client := connectors.NewSafeClient(15 * time.Second)
-	reg := connectors.NewRegistry(client)
+	reg := connectors.NewRegistry(client, cfg.Catalog.Sources...)
 	sched := scheduler.New(store, reg, scheduler.Options{
 		TickInterval: cfg.SchedulerTick,
 		HotInterval:  cfg.HotInterval,
@@ -99,6 +109,17 @@ func main() {
 
 	if cmd == "collect" {
 		okCount, errCount := sched.RunAllOnce(ctx)
+		if products, err := store.ListProducts(ctx); err != nil {
+			logger.Warn("read catalog totals failed", "err", err)
+		} else {
+			var offers, inStock, anomalies int
+			for _, p := range products {
+				offers += p.OfferCount
+				inStock += p.InStockCount
+				anomalies += p.AnomalyCount
+			}
+			logger = logger.With("catalog_offers", offers, "normal_in_stock", inStock, "anomalies", anomalies)
+		}
 		logger.Info("collect pass complete", "ok", okCount, "errors", errCount)
 		if okCount == 0 && errCount > 0 {
 			os.Exit(1)
