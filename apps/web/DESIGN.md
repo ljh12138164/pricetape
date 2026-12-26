@@ -1,56 +1,56 @@
 ---
 name: PriceTape
-description: Akihabara-density Japanese price-comparison board for real-time AI subscription quotes and live stock verification.
+description: Calm, low-chromatic-noise Mineral Teal Studio workbench for real-time AI subscription price comparison and live stock verification.
 colors:
-  utility-red: "#d80011"
-  utility-red-hover: "#b8000e"
-  utility-red-ink: "#c4000f"
-  utility-red-soft: "#fff1f2"
-  utility-red-border: "#f8b4ba"
+  carbon-ink: "#18181b"
+  carbon-ink-hover: "#27272a"
+  mineral-teal: "#0e7490"
+  mineral-teal-deep: "#0b5e75"
+  mineral-teal-soft: "#ecfeff"
+  mineral-teal-border: "#bae6f2"
+  mist-canvas: "#f6f7f9"
+  rail-mist: "#f1f3f6"
+  rail-well: "#e7ebf0"
   paper-white: "#ffffff"
-  tray-neutral: "#f2f2f2"
-  surface-muted: "#f7f7f8"
-  surface-hover: "#fafafa"
-  surface-selected: "#fff5f5"
-  hairline: "#d6d6d6"
-  hairline-subtle: "#e5e5e5"
-  hairline-strong: "#9ca3af"
-  ink-black: "#111111"
-  ink-secondary: "#4a4d52"
-  ink-muted: "#62666d"
-  stock-green: "#0e7a46"
-  stock-green-soft: "#ecfdf5"
-  stock-green-border: "#9ae6c0"
+  surface-subtle: "#fbfcfd"
+  surface-muted: "#f4f5f7"
+  surface-hover: "#f8fafc"
+  surface-active: "#f0f9fb"
+  hairline: "#e2e5ea"
+  hairline-subtle: "#eef0f4"
+  hairline-strong: "#cbd2dc"
+  ink-secondary: "#52525b"
+  ink-muted: "#5b616e"
   flag-amber: "#9a5200"
   flag-amber-soft: "#fffbeb"
-  flag-amber-border: "#f6c963"
+  flag-amber-border: "#f3d189"
   soldout-crimson: "#b42318"
   soldout-crimson-soft: "#fef2f2"
   soldout-crimson-border: "#fecaca"
 typography:
-  benchmark-hero:
-    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: "25px"
-    fontWeight: 800
+  kpi-hero:
+    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontSize: "23px"
+    fontWeight: 700
     lineHeight: 1.1
-    letterSpacing: "-0.03em"
+    letterSpacing: "-0.025em"
     fontFeature: '"tnum" 1'
   product-headline:
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
     fontSize: "22px"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.025em"
-  metric-value:
-    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: "20px"
-    fontWeight: 800
+  kpi-value:
+    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontSize: "19px"
+    fontWeight: 700
     lineHeight: 1.1
-    letterSpacing: "-0.03em"
+    letterSpacing: "-0.025em"
     fontFeature: '"tnum" 1'
   top-deal-price:
     fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
-    fontSize: "18px"
+    fontSize: "17.5px"
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.02em"
@@ -65,19 +65,19 @@ typography:
   brand-wordmark:
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
     fontSize: "15px"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.15
-    letterSpacing: "-0.03em"
+    letterSpacing: "-0.02em"
   body:
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
     fontSize: "13px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.45
   table-title:
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
-    fontSize: "12.5px"
+    fontSize: "13px"
     fontWeight: 600
-    lineHeight: 1.3
+    lineHeight: 1.35
   control-label:
     fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif'
     fontSize: "12px"
@@ -89,232 +89,204 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
 rounded:
-  sharp: "1px"
-  control: "2px"
-  pill-dot: "50%"
+  scrollbar: "3px"
+  tag: "4px"
+  control: "5px"
+  input: "6px"
+  card: "8px"
+  dot: "50%"
 spacing:
   xs: "4px"
-  sm: "6px"
-  md: "10px"
-  lg: "14px"
-  xl: "16px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
 components:
   button-buy-top:
-    backgroundColor: "{colors.utility-red}"
+    backgroundColor: "{colors.carbon-ink}"
     textColor: "{colors.paper-white}"
     typography: "{typography.control-label}"
     rounded: "{rounded.control}"
-    padding: "0 9px"
-    height: "27px"
+    padding: "0 10px"
+    height: "28px"
   button-buy-top-hover:
-    backgroundColor: "{colors.utility-red-hover}"
+    backgroundColor: "{colors.carbon-ink-hover}"
     textColor: "{colors.paper-white}"
   button-buy-outline:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.utility-red-ink}"
+    textColor: "{colors.carbon-ink}"
     typography: "{typography.control-label}"
     rounded: "{rounded.control}"
-    padding: "0 9px"
-    height: "27px"
+    padding: "0 10px"
+    height: "28px"
   button-buy-outline-hover:
-    backgroundColor: "{colors.utility-red}"
+    backgroundColor: "{colors.carbon-ink}"
     textColor: "{colors.paper-white}"
   button-action:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
+    textColor: "{colors.ink-secondary}"
     typography: "{typography.control-label}"
     rounded: "{rounded.control}"
-    padding: "0 8px"
-    height: "27px"
+    padding: "0 9px"
+    height: "28px"
   button-action-active:
-    backgroundColor: "{colors.ink-black}"
-    textColor: "{colors.paper-white}"
-  module-header-red:
-    backgroundColor: "{colors.utility-red}"
-    textColor: "{colors.paper-white}"
-    typography: "{typography.control-label}"
-    padding: "6px 10px"
-  module-header-neutral:
-    backgroundColor: "{colors.surface-muted}"
-    textColor: "{colors.ink-black}"
-    typography: "{typography.control-label}"
-    padding: "6px 10px"
+    backgroundColor: "{colors.mineral-teal-soft}"
+    textColor: "{colors.mineral-teal-deep}"
+  rail-brand-active:
+    backgroundColor: "{colors.paper-white}"
+    textColor: "{colors.carbon-ink}"
+    rounded: "{rounded.control}"
+    padding: "8px 10px"
   input-search:
     backgroundColor: "{colors.surface-muted}"
-    textColor: "{colors.ink-black}"
-    rounded: "{rounded.control}"
-    padding: "0 28px 0 30px"
-    height: "32px"
+    textColor: "{colors.carbon-ink}"
+    rounded: "{rounded.input}"
+    padding: "0 28px 0 32px"
+    height: "34px"
   select-trigger:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.ink-black}"
+    textColor: "{colors.carbon-ink}"
     typography: "{typography.control-label}"
     rounded: "{rounded.control}"
-    padding: "0 8px 0 9px"
+    padding: "0 8px 0 10px"
     height: "29px"
-  tag-delivery-hot:
-    backgroundColor: "{colors.utility-red-soft}"
-    textColor: "{colors.utility-red-ink}"
+  tag-teal:
+    backgroundColor: "{colors.mineral-teal-soft}"
+    textColor: "{colors.mineral-teal-deep}"
     typography: "{typography.micro-meta}"
-    rounded: "{rounded.control}"
-    padding: "1px 5px"
-  tag-stock-ok:
-    backgroundColor: "{colors.stock-green-soft}"
-    textColor: "{colors.stock-green}"
-    typography: "{typography.micro-meta}"
-    rounded: "{rounded.control}"
-    padding: "1px 5px"
-  tag-risk-warn:
+    rounded: "{rounded.tag}"
+    padding: "1.5px 6px"
+  tag-warn:
     backgroundColor: "{colors.flag-amber-soft}"
     textColor: "{colors.flag-amber}"
     typography: "{typography.micro-meta}"
-    rounded: "{rounded.control}"
-    padding: "1px 5px"
+    rounded: "{rounded.tag}"
+    padding: "1.5px 6px"
   rank-medallion-1:
-    backgroundColor: "{colors.utility-red}"
-    textColor: "{colors.paper-white}"
-    rounded: "{rounded.sharp}"
-    size: "20px"
-  rank-medallion-2:
-    backgroundColor: "{colors.ink-black}"
-    textColor: "{colors.paper-white}"
-    rounded: "{rounded.sharp}"
-    size: "20px"
+    backgroundColor: "{colors.mineral-teal-soft}"
+    textColor: "{colors.mineral-teal-deep}"
+    rounded: "{rounded.tag}"
+    size: "21px"
 ---
 
 # Design System: PriceTape
 
 ## Overview
 
-**Creative North Star: "The Akihabara Quote Sheet"**
+**Creative North Star: "Mineral Teal Studio"**
 
-PriceTape adopts the disciplined information architecture of Japanese high-density price-comparison boards (Kakaku.com, Yodobashi, Akihabara electronics spec sheets). Instead of floating cards, soft shadows, or marketing hero banners, the interface treats every pixel as a ruled quotation ledger: crisp pure-white modules tiled over a cool neutral tray, divided by 1px mechanical hairlines and tight 2px geometric corners. Buyers arriving for a 1–3 minute pre-purchase check immediately see the 6 AI subscription brands, a live delivery-form price ladder, official USD benchmarks, and 11+ complete vendor quotes inside a single desktop viewport.
+PriceTape is a serene, zero-noise developer workbench and open-data price ledger designed for focused 1–3 minute pre-purchase comparisons. Rather than aggressive promotional red walls or heavily boxed grids, the interface separates navigation and live pricing into calm neutral layers: a sticky cool-mist left rail (`#F1F3F6`) with zero saturated header blocks, an unboxed benchmark header sitting directly on the `#F6F7F9` canvas, and a single unified pure-white ledger card (`#FFFFFF`, `8px` radius) ruled only by horizontal hairlines.
 
-Color is rationed like ink on a technical catalog. Utility Red owns only the highest-priority anchors—the primary brand directory header, active tab underlines, top-3 deal prices, and top-3 outbound buy buttons—while rows below rank 3 step back to red-outlined actions and black prices so the table never dissolves into a red wall. Live freshness, verified stock seals, and discount badges carry Deep Forest Green, and folded anomaly or risk notices carry Ledger Amber.
+Chromatic restraint drives scanability. Monochrome Carbon Ink (`#18181B`) handles primary outbound buy actions and active toggles so buttons never scream across 25 rows. Mineral Teal (`#0E7490` light / `#22D3EE` dark) is reserved strictly for factual pricing intelligence—lowest comparable spot prices, active delivery-matrix underlines, official-price savings badges, live verified-stock seals, and 30-day SVG trend trajectories—while muted Ledger Amber (`#9A5200`) marks factual risk or anomaly disclosures.
 
 **Key Characteristics:**
-- Ruled high-density ledger layout packing 11+ desktop quote rows and 3+ mobile cards above the fold.
-- Strict 1px hairline structure over a cool neutral tray with zero decorative drop shadows on panels or rows.
-- Tabular numeric discipline separating JetBrains Mono price figures from Inter + CJK UI prose.
-- Progressive inline inspection (30-day SVG price chart and event stream expand beneath any row; zero modals).
-- Full WCAG-AA light and dark themes driven by CSS custom properties and `data-theme` / `color-scheme`.
+- Full-height sticky cool-mist brand rail paired with a clean horizontal-only ruled quotation ledger.
+- Monochrome Carbon Ink primary buttons (solid for top-3 deals, crisp outline for ranks 4+) eliminating promotional visual fatigue.
+- Mineral Teal strictly rationed to live market figures, active delivery matrix tabs, savings badges, and verified-stock seals.
+- Integrated delivery-form matrix tabs inside the ledger card header so buyers slice by delivery form in one click without sidebar clutter.
+- Complete WCAG-AA light and dark themes (`light` / `system` / `dark`) verified across all 29 text/surface token pairs.
 
 ## Colors
 
-A restrained high-contrast technical palette built on pure white paper and cool neutral gray, punctured by one calibrated Utility Red signal and three factual status hues (green for verified stock/savings, amber for risk/anomaly flags, crimson for sold-out states).
+A calm technical neutral foundation anchored by Carbon Ink chrome and a single analytical Mineral Teal accent, supplemented by muted Amber for risk tags and Crimson solely for sold-out states.
 
 ### Primary
-- **Utility Red** (`#d80011`): Solid background for the primary 6-brand directory header, `#1` rank medallion, top-3 primary `前往店铺` buttons, active desktop tab underlines (`2px solid`), brand mark bottom rule, and keyboard focus rings (`5.15:1` AA contrast with `#ffffff`).
-- **Utility Red Hover** (`#b8000e`): Hover background for top-3 solid primary buttons.
-- **Utility Red Ink** (`#c4000f`): High-contrast text color for hero lowest prices, top-3 table prices, active sub-tier labels, reset links, and rank-4+ outlined buy buttons.
-- **Utility Red Soft / Border** (`#fff1f2` / `#f8b4ba`): Tinted utility tag highlighting official direct-recharge (`官方直充 / 代充`) listings.
+- **Carbon Ink** (`#18181b`, hover `#27272a`): Primary wordmark, brand square mark, top-3 solid `前往店铺` buttons, active `仅看有货` filter toggles, and primary copy.
+- **Mineral Teal** (`#0e7490`) & **Mineral Teal Deep** (`#0b5e75`): Lowest comparable spot prices, top-3 table prices, active delivery-matrix underlines (`2px`), live freshness dots, 30-day SVG trend strokes, focus rings, and text on teal washes (`#ecfeff` soft fill, `#bae6f2` hairline border). Passes WCAG AA across both white (`5.36:1`) and mist rail (`4.82:1`).
 
 ### Secondary
-- **Stock Green** (`#0e7a46`) with soft wash (`#ecfdf5`) and hairline (`#9ae6c0`): Live freshness counters, verified-stock seals (`实核`), in-stock badges, auto-delivery tags, and positive official-price savings deltas (`省XX%`).
-- **Flag Amber** (`#9a5200`) with soft wash (`#fffbeb`) and hairline (`#f6c963`): Factual risk tags, folded anomaly row tinting, and active anomaly-toggle highlights.
-- **Sold-Out Crimson** (`#b42318`) with soft wash (`#fef2f2`) and hairline (`#fecaca`): Out-of-stock (`售罄`) badges.
+- **Flag Amber** (`#9a5200`) with soft wash (`#fffbeb`) and border (`#f3d189`): Factual risk tags (`共享`, `需自备号`), folded anomaly row tinting, and active anomaly toggle state.
+- **Sold-Out Crimson** (`#b42318`) with soft wash (`#fef2f2`) and border (`#fecaca`): Out-of-stock (`售罄`) tags only.
 
 ### Neutral
-- **Paper White** (`#ffffff`): Primary surface for the top utility bar, left rail modules, product summary strip, control panel, quote table, and dropdown menus.
-- **Tray Neutral** (`#f2f2f2`): Page canvas separating white modules along crisp 10px gutters.
-- **Surface Muted / Hover / Selected** (`#f7f7f8` / `#fafafa` / `#fff5f5`): Table headers, search field rest state, subtle row hover, and active brand/expanded-row tint.
-- **Hairline / Subtle / Strong** (`#d6d6d6` / `#e5e5e5` / `#9ca3af`): Outer module borders (`1px`), internal cell rules (`1px`), and interactive hover/popover frames.
-- **Ink Black / Secondary / Muted** (`#111111` / `#4a4d52` / `#62666d`): Three-tier text hierarchy maintaining WCAG AA legibility across all 11px–25px sizes.
+- **Mist Canvas** (`#f6f7f9`), **Rail Mist** (`#f1f3f6`), **Rail Well** (`#e7ebf0`): Three quiet cool-gray structural planes separating the main canvas, sticky left brand directory, and rail neutrality inset / segmented tier track.
+- **Paper White** (`#ffffff`), **Surface Subtle** (`#fbfcfd`), **Surface Muted** (`#f4f5f7`), **Surface Hover** (`#f8fafc`), **Surface Active** (`#f0f9fb`): Ledger card, sticky command bar, table headers, search input rest state, and expanded-row highlight.
+- **Hairline / Subtle / Strong** (`#e2e5ea` / `#eef0f4` / `#cbd2dc`): Structural seams, horizontal row dividers, and interactive control borders.
+- **Ink Secondary** (`#52525b`) & **Ink Muted** (`#5b616e`): Secondary prose and metadata calibrated above `5.8:1` on both white and mist rail surfaces.
 
 ### Dark Mode Counterpart
-Under `[data-theme="dark"]`, surfaces invert to Charcoal Tray (`#0d0f13`), Slate Module (`#15181e`), Elevated Cell (`#1b2028`), and Hairline Slate (`#2c3340` / `#232934`). Ink lifts to `#f3f4f6` / `#cbd5e1` / `#9aa3b2`, Utility Red ink brightens to `#ff6b72` while keeping `#d80011` solid fills (`#f01424` on hover), Stock Green shifts to `#34d399`, Flag Amber to `#fbbf24`, and Sold-Out Crimson to `#f87171`.
+Under `[data-theme="dark"]`, surfaces step down smoothly to Obsidian Canvas (`#0c0e12`), Dark Mist Rail (`#11141a`), Elevated Well (`#171b23`), Slate Ledger (`#161a22`), and Hairlines (`#262c36` / `#1f2530` / `#3b4454`). Carbon Ink inverts cleanly to `#f4f4f5` (with `#11141a` button text for top-3 CTAs), Mineral Teal lifts to bright Cyan-Teal (`#22d3ee` / `#67e8f9` on `rgba(34, 211, 238, 0.12)` washes), Amber shifts to `#fbbf24`, and Crimson to `#f87171`. Segmented `Plus`/`Pro` active pills elevate to `#1f2633` with an inset `#3b4454` border so active selection stays unmistakably distinct from `#171b23`.
 
 ### Named Rules
-- **The Top-Three Red Rule.** Reserve solid Utility Red (`#d80011`) buy buttons and `18px` red prices exclusively for rank 1–3 normal in-stock deals when sorted by ascending price; rank 4+ rows step down to red-outlined actions and `#111111` `16px` prices so visual hierarchy guides the eye to the real leaders.
-- **The Full-Opacity Header Rule.** Never apply opacity reductions to white text on solid `#d80011` headers; pair pure `#ffffff` with `#d80011` so every module heading passes WCAG AA cleanly.
+- **The Monochrome Action Rule.** Keep outbound buy buttons and filter toggles strictly monochrome (`#18181b` solid for rank 1–3, outlined for rank 4+; `#f4f4f5` inverted in dark mode) so Mineral Teal exclusively signals live pricing, savings, and verified inventory.
+- **The Full-Border Active Tile Rule.** Highlight active rounded rail rows via pure-white surface elevation, a full `#bae6f2` hairline border, and a leading `6px` Mineral Teal dot—never a one-sided accent bar down a rounded edge.
 
 ## Typography
 
-**Display & UI Sans:** Self-hosted `Inter` (`400`, `500`, `600`, `700`, `800`) paired with native cross-OS CJK fallbacks (`-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`). Clean, tight-tracked headings and legible 12.5px–13px Chinese product titles keep multi-line vendor strings crisp without bloating row height.
+**UI Sans:** Self-hosted `Inter` (`400`, `500`, `600`, `700` — zero unused `800` weight) paired with native cross-OS CJK fallbacks (`-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`). Balanced weights keep dense Chinese product titles scannable without harsh heaviness.
 
-**Price & Tabular Mono:** Self-hosted `JetBrains Mono` (`400`, `600`, `700`) with `font-variant-numeric: tabular-nums` reserved strictly for prices, currency benchmarks, percentages, stock counts, and timestamps—never applied to Chinese headings or prose labels.
+**Numeric Mono:** Self-hosted `JetBrains Mono` (`400`, `600`, `700`) with `font-variant-numeric: tabular-nums` dedicated exclusively to standalone prices, currency benchmarks, discount badges, rank numbers, stock quantities, and timestamps. Inline counts inside Chinese prose use `.tabular` on Inter.
 
 ### Hierarchy
-- **Benchmark Hero** (`800`, `25px`, `1.1` line-height, `-0.03em` tracking, tabular): Current product's lowest comparable CNY spot price in the summary strip.
-- **Product Headline** (`800`, `22px`, `1.15` line-height, `-0.025em` tracking): Active product `<h1>` (`ChatGPT Plus`, `Claude Pro`, etc.).
-- **Metric Value** (`800`, `20px–22px`, `1.1` line-height, `-0.03em` tracking, tabular): Direct-recharge lowest (`22px` red) and spot median (`20px` ink) in the summary strip.
-- **Top-Deal Price** (`700`, `18px`, `1.15` line-height, JetBrains Mono): Rank 1–3 spot prices in the quote table.
-- **Row Price** (`700`, `16px`, `1.15` line-height, JetBrains Mono): Rank 4+ spot prices in the quote table.
-- **Brand Wordmark** (`800`, `15px`, `1.15` line-height, `-0.03em` tracking): Top utility bar `PriceTape` title.
-- **Body / Table Title** (`400` `13px` base / `600` `12.5px`, `1.3` line-height): Vendor listing titles, shop names, and neutral disclosure copy.
-- **Control Label** (`600`–`700`, `12px`, `1.25` line-height): Delivery tabs, Radix selects, toggles, module headers, and action buttons.
-- **Micro Meta** (`600`, `11px`, `1.25` line-height): Minimum text floor across the entire app—table column headers, shop platform/freshness subtitles, utility tags, and summary captions.
+- **KPI Hero** (`700`, `23px`, `1.1` line-height, `-0.025em` tracking, JetBrains Mono): Lowest comparable CNY spot price in the open benchmark strip.
+- **Product Headline** (`700`, `22px`, `1.15` line-height, `-0.025em` tracking): Active product `<h1>`.
+- **KPI Value** (`700`, `19px`, `1.1` line-height, JetBrains Mono): Direct-recharge lowest and spot median metrics.
+- **Top-Deal Price** (`700`, `17.5px`, `1.15` line-height, JetBrains Mono, Mineral Teal): Rank 1–3 spot prices in the quote table.
+- **Row Price** (`700`, `16px`, `1.15` line-height, JetBrains Mono, Carbon Ink): Rank 4+ spot prices.
+- **Brand Wordmark** (`700`, `15px`, `1.15` line-height, `-0.02em` tracking): `PriceTape` sidebar/mobile header title.
+- **Body / Table Title** (`400`–`600`, `13px`, `1.35`–`1.45` line-height): Vendor listing titles, shop names, and neutral disclosure copy.
+- **Control Label** (`500`–`600`, `12px`, `1.25` line-height): Delivery matrix tabs, Radix selects, toggles, and buttons.
+- **Micro Meta** (`600`, `11px`, `1.25` line-height): Strict minimum legibility floor for column headers, utility tags, shop subtitles, and timestamps.
 
 ### Named Rules
-- **The Loaded-Weight Mono Rule.** Never assign `font-weight: 800` to `.mono` elements (which only load up to `700`), and never put `.mono` on Chinese headings or button labels; use `.tabular` for inline counts inside CJK prose.
-- **The 11px Floor Rule.** Never drop any readable label, tag, or timestamp below `11px`.
+- **The Loaded-Weights-Only Rule.** Restrict every `.mono` and UI font rule strictly to weights imported by `@fontsource` (`Inter 400/500/600/700`, `JetBrains Mono 400/600/700`), preventing browser faux-bold synthesis.
+- **The Inline-Span Flex Rule.** Whenever a flex button or link mixes Chinese prose with `.tabular` or `.mono` spans alongside an icon, wrap the full text sentence in one `<span>` so flex `gap` separates only text from icon, never digits from parentheses.
 
 ## Layout
 
-- **Max Container Width:** `1420px` centered with `16px` horizontal padding (`10px` on mobile `≤ 900px`).
-- **Top Utility Bar:** `50px` min-height sticky bar on desktop (`position: static` on mobile `≤ 900px` so the slim brand tab strip pins at `top: 0` instead), containing brand mark, `560px`-max global search, factual collection summary (`免反爬直连 / 5m–15m 分级刷新 / 点前秒级核验`, hidden below `1240px`), live spot counter, Atom/API links, and 3-mode theme switcher.
-- **Desktop 2-Column Workspace:** CSS Grid `244px minmax(0, 1fr)` with `10px` column gap (`220px` rail between `901px` and `1080px`; single-column stack at `≤ 900px` where the left rail hides and yields to the sticky horizontal brand tab bar and horizontal delivery-ladder strip). The desktop left rail flows statically (`position: static`) so shorter laptop viewports (`≤ 800px` tall) can always scroll to the bottom disclosure box.
-- **Ruled 5-Cell Summary Strip:** `minmax(260px, 1.85fr) repeat(4, minmax(98px, 1fr))` separated by 1px vertical hairlines; collapses to a 2×2 grid under the title at `≤ 1080px` and a compact 4-column metric bar at `≤ 900px`.
-- **Quote Table Rhythm:** `6px 9px` cell padding, 7 columns (`#` `38px`, `报价` `102px`, `省幅` `68px`, fluid `商品与交付形态`, compact 2-line `店铺与时效` `196px`, `现货` `82px`, `核验与购买` `228px`). Initial slice renders 25 rows with an inline full-width expand bar. On mobile `≤ 900px`, rows fold into border-separated stacked quotation cards keeping rank, price, discount, shop/channel/stock, and the 3-button action bar on tight horizontal tracks.
+- **Desktop Workbench Grid (`> 900px`):** Full-bleed 2-column grid `236px minmax(0, 1fr)` (`214px` rail between `901px` and `1080px`). The `#F1F3F6` left rail pins at `position: sticky; top: 0; height: 100vh; overflow-y: auto;` with the neutrality disclosure pushed to the rail floor (`margin-top: auto`).
+- **Top Command Bar:** Sticky `54px` white bar (`padding: 0 24px`) holding a `440px`-max search input, factual cadence summary (`免反爬直连 · 5m–15m 分级刷新 · 点前秒级核验`, hidden `≤ 1240px`), live spot counter, Atom/API links, and 3-mode theme switcher.
+- **Open Product Header + Unified Ledger Card:** Unboxed `flex` benchmark row (`<h1>` + segmented `Plus`/`Pro` + official USD reference on the left; 3 right-aligned KPIs on the right) above a single `8px`-radius white card uniting the Mineral-Teal-underlined delivery matrix tabs, filter toolbar, and horizontal-only ruled table (`9.5px 14px` cells, 9–10 rows inside `1440×900`, 25 initial rows with expand footer).
+- **Mobile Workbench (`≤ 900px`):** Single-column flow; desktop rail hides, command bar unpins (`position: static`), slim 6-brand horizontal bar pins at `top: 0`, subtitle compacts onto 1 line (`11px`, `gap: 5px`), KPIs stack in a 3-column framed strip, delivery tabs scroll edge-to-edge (`padding: 0 10px` on inner list), and quote rows collapse into `8px 12px` stacked cards keeping 3 full offers and primary CTAs cleanly above `390×844`.
 
 ## Elevation & Depth
 
-PriceTape is a **flat, hairline-ruled system**—cards, modules, tables, and controls carry **zero drop shadows** and establish depth strictly through surface contrast (`#f2f2f2` tray behind `#ffffff` modules) and `1px` structural borders (`#d6d6d6` outer / `#e5e5e5` inner).
+Depth relies primarily on tonal surface layering (`#f1f3f6` rail, `#f6f7f9` canvas, `#ffffff` ledger) and `1px` hairlines (`#e2e5ea`), assisted by two whisper-light offset shadows.
 
 ### Shadow Vocabulary
-- **Popover Float** (`0 6px 18px rgba(17, 17, 17, 0.12)` in light mode; `0 10px 26px rgba(0, 0, 0, 0.55)` in dark mode): Used exclusively on floating Radix UI Select dropdown portals (`.pt-select-content`) so menus separate cleanly from dense table rows beneath.
-
-### Named Rules
-- **The Hairline-Only Rule.** Never add `box-shadow` to static modules, summary cells, quote rows, or buttons; reserve elevation strictly for transient popovers.
+- **Card Anchor** (`0 1px 2px rgba(15, 23, 42, 0.04)` light; `0 1px 2px rgba(0, 0, 0, 0.28)` dark): Grounds the unified white ledger card, active white rail brand tile, and active segmented sub-tier pill without floating card heaviness.
+- **Popover Float** (`0 8px 24px rgba(15, 23, 42, 0.12)` light; `0 12px 28px rgba(0, 0, 0, 0.55)` dark): Separates floating Radix Select dropdown portals (`.pt-select-content`) cleanly above the table.
 
 ## Shapes
 
-- **Tight Geometric Corners (`2px` radius):** Applied uniformly across modules, inputs, Radix selects, toggles, buttons, and rectangular utility tags (`--radius: 2px`), echoing Japanese printed catalog grids rather than soft SaaS pills.
-- **Sharp Micro-Edges (`1px` radius):** Used on rank medallions (`20×20px`), skeleton bars, select menu items, and scrollbar thumbs.
-- **Square Structural Marks (`0px` radius):** The `28×28px` `PT` brand emblem carries a flush `3px solid #d80011` bottom bar with crisp 90-degree corners, and active brand rows carry a `6×6px` solid red square marker.
-- **Circular Status Dot (`50%`):** Strictly limited to the `6×6px` live green indicator dot in the header counter.
+- **Ledger Card (`8px` radius):** Soft architectural frame for the primary comparison sheet and 404 panel.
+- **Inputs, Wells & Sub-Panels (`6px` radius):** Global search input, segmented sub-tier track, rail neutrality inset, Radix select menu, and expanded 30-day chart/event containers.
+- **Controls & Active Rail Tiles (`5px` radius):** Buttons, Radix select triggers, filter toggles, theme switcher, brand mark square, and left-rail brand rows.
+- **Tags & Rank Badges (`4px` radius):** Rectangular semantic pills (`官方直充`, `自动发货`, `余 363`, `省 66%`), top-3 rank squares (`21×21px`), and active sub-tier pills.
+- **Status Dots (`50%`):** Strictly limited to the `6px` Mineral Teal live-counter dot and active brand-row dot.
 
 ## Components
 
 ### Buttons & Actions
-Sharp `27px`-tall rectangular triggers (`2px` radius, `11.5px–12px` `600` weight) engineered for horizontal 3-action rows without wrapping.
-- **Top-Deal Primary CTA (`.pt-btn.primary`):** Solid `#d80011` fill, `#ffffff` text, `0 9px` padding; darkens to `#b8000e` on hover. Used for rank 1–3 buy links and error/empty recovery actions.
-- **Standard Buy CTA (`.pt-btn.primary-outline`):** `#ffffff` fill, `1px solid #c4000f` border, `#c4000f` text; fills solid `#d80011` with `#ffffff` text on hover. Used for rank 4+ buy links.
-- **Secondary Utility Action (`.pt-btn`):** `#ffffff` fill, `1px solid #d6d6d6` border, `#111111` text; darkens border to `#111111` on hover, turns solid `#111111` with `#ffffff` text when `.active` (expanded history), and drops to `0.55` opacity when disabled during live verification.
-- **Filter Toggle (`.pt-toggle`):** `29px` tall, `0 9px` padding; active state flips to solid `#111111` / `#ffffff`, while anomaly toggle `.warn.active` uses `#fffbeb` fill with `#f6c963` border and `#9a5200` text.
+- **Top-Deal Buy CTA (`.pt-btn.primary`):** `28px` height, `5px` radius, solid `#18181b` fill (`#f4f4f5` dark) with `#ffffff` (`#11141a` dark) text; hovers to `#27272a`. Reserved for rank 1–3 offers and recovery actions.
+- **Standard Buy CTA (`.pt-btn.primary-outline`):** `28px` height, `#ffffff` fill, `1px solid #52525b` border, `#18181b` text; fills solid `#18181b` on hover. Used for rank 4+ offers.
+- **Utility Action (`.pt-btn`):** `28px` height, `1px solid #cbd2dc` border, `#52525b` text; darkens on hover, tints `#ecfeff` / `#0b5e75` with `#bae6f2` border when `.active` (expanded history), and dims to `0.55` opacity while verifying.
+- **Filter Toggle (`.pt-toggle`):** `29px` height; active flips to solid `#18181b` / `#ffffff`, while `.warn.active` uses `#fffbeb` / `#9a5200` with `#f3d189` border.
 
-### Navigation & Tab Bars
-Active states communicate via crisp `2px` Utility Red bottom underlines (`border-bottom: 2px solid #d80011`) rather than bulky pill chips:
-- **Sub-Tier Switcher (`.pt-subtier-group`):** Inline tabs (`Plus` / `Pro`, `Pro` / `Max`) beside the `<h1>`.
-- **Desktop Delivery Slice Tabs (`.pt-slice-tabs`):** Horizontal tab bar directly above the filter row showing each populated delivery form and its live lowest CNY price in red tabular mono.
-- **Mobile Brand Strip (`.pt-mobile-brandbar`):** Sticky horizontal strip pinned at `top: 0` on `≤ 900px` with active red bottom rule.
+### Navigation & Delivery Matrix
+- **Sticky Left Brand Rail (`.pt-rail` / `.pt-brand-row`):** Full-height `#f1f3f6` rail holding the 6-brand lowest-price index; active row lifts to `#ffffff` with `#bae6f2` border, `--shadow-card`, and a leading `6px` Mineral Teal dot.
+- **Integrated Delivery Matrix Tabs (`.pt-matrix-bar` / `.pt-matrix-tab`):** Top band of the white ledger card displaying each populated delivery form with `(count)` and Mineral Teal lowest price; active tab wears a `2px solid #0e7490` bottom rule.
+- **Segmented Sub-Tier Switcher (`.pt-subtier-group`):** `6px`-radius `#e7ebf0` track beside `<h1>` with an elevated `#ffffff` active pill (`#1f2633` + `#3b4454` inset ring in dark mode).
 
-### Left Rail Modules & Delivery Price Ladder
-- **Directory Module (`.pt-module`):** `1px solid #d6d6d6` box with a `6px 10px` header (`#d80011` solid red for the 6-brand index; `#f7f7f8` neutral for the delivery ladder and neutrality disclosure).
-- **Delivery Price Ladder (`.pt-ladder-btn`):** Full-width ruled rows displaying bucket name, `(count)` in `.tabular`, and live lowest CNY price in `.mono`. Selected bucket inverts to `#111111` fill with `#ffffff` label and `#ff999e` price; zero-count buckets disable at `0.48` opacity.
-
-### Inputs & Radix Select
-- **Global Search (`.pt-search-input`):** `32px` height, `#f7f7f8` rest fill, `1px solid #d6d6d6`, leading 13px Lucide search icon and trailing clear button; focus switches fill to `#ffffff` and border to `#d80011`.
-- **Radix UI Select (`.pt-select-trigger` / `.pt-select-content`):** Unified `@radix-ui/react-select` dropdown (`29px` height, `120px` min-width, `2px` radius); highlighted items tint `#fff5f5` with `#c4000f` text and trailing checkmark. Raw browser `<select>` elements are forbidden.
-
-### Utility Tags & Rank Medallions
-- **Rank Medallions (`.pt-rank-badge`):** `20×20px` (`1px` radius) stamped badges for top 3 deals (`r1` `#d80011`, `r2` `#111111`, `r3` `#525866`); ranks 4+ display quiet `11.5px` muted tabular numerals.
-- **Rectangular Utility Tags (`.pt-tag`):** `1px 5px` padding, `2px` radius, `11px` `600` weight in neutral, `.delivery-hot` (red wash), `.ok` (green wash), `.warn` (amber wash), and `.danger` (crimson wash).
+### Inputs, Radix Select & Tags
+- **Global Search (`.pt-search-input`):** `34px` height, `6px` radius, `#f4f5f7` rest surface switching to `#ffffff`, `#0e7490` border, and `0 0 0 2px #ecfeff` focus halo (keeping `:focus-visible` `2px solid #0e7490` outline for keyboard navigation).
+- **Radix UI Select (`.pt-select-trigger` / `.pt-select-content`):** Unified `@radix-ui/react-select` dropdown (`29px` height, `5px` radius) with `#ecfeff` / `#0b5e75` highlighted items.
+- **Utility Tags & Rank Badges (`.pt-tag` / `.pt-rank-badge`):** `4px`-radius soft tinted tags (`.teal`, `.warn`, `.danger`, neutral) paired with `21×21px` rank squares (`r1` soft teal framed, `r2`/`r3` soft neutral framed, `4+` muted tabular).
 
 ### Inline 30-Day History Panel
-Clicking `走势` expands a full-colspan `.pt-history-row` immediately beneath the offer row (`180ms cubic-bezier(0.16, 1, 0.3, 1)` translate/fade reveal, collapsible via button or `Escape`), split into a hairline-framed SVG polyline price chart (miter joints, red stroke and `3.2px` dots, dashed min/max guides) and a scrollable 12-item chronological event log.
+Clicking `走势` expands a full-colspan `.pt-history-row` (`180ms cubic-bezier(0.16, 1, 0.3, 1)` translate/fade reveal, collapsible via button or `Escape`) holding a `6px`-radius SVG polyline chart stroked in Mineral Teal (`#0e7490` / `#22d3ee`) beside a 12-item scrollable change log.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** preserve the `1px` hairline-ruled grid (`#d6d6d6` / `#e5e5e5`) and `2px` tight corners across every new module, table, and control.
-- **Do** keep all numeric prices, discounts, stock counts, and timestamps in `tabular-nums` (`JetBrains Mono` for standalone figures; `.tabular` inside CJK prose) and never drop any text below `11px`.
-- **Do** reserve solid `#d80011` CTAs and `18px` red prices for top-3 deals while stepping rank 4+ down to `#c4000f` outlined CTAs and `#111111` prices.
-- **Do** use unified `@radix-ui/react-select` components (`apps/web/src/components/ui/Select.tsx`) for every dropdown and keep progressive detail inspection inline beneath table rows.
-- **Do** support all three theme modes (`light`, `system`, `dark`) via CSS variables, `data-theme`, and `color-scheme` with WCAG AA contrast on every foreground/background pair.
+- **Do** keep primary actions monochrome (`#18181b` light / `#f4f4f5` dark) and reserve Mineral Teal (`#0e7490` / `#22d3ee`) exclusively for lowest prices, active tabs, savings pills, verified seals, and trend charts.
+- **Do** rule quote tables horizontally only (`1px solid #eef0f4`) inside a single `8px`-radius ledger card rather than adding vertical cell cages or per-row floating cards.
+- **Do** wrap mixed text + tabular count spans inside a single `<span>` inside flex buttons/links so flex gaps never split digits from punctuation.
+- **Do** use unified `@radix-ui/react-select` controls and inline progressive history expansion with `Escape` collapse.
+- **Do** verify every new light and dark foreground/background pair clears `4.5:1` WCAG AA contrast and never drop text below `11px`.
 
 ### Don't:
-- **Don't** introduce floating rounded SaaS cards (`border-radius >= 8px`), ambient card shadows, or marketing hero banners above the live comparison ledger.
-- **Don't** apply `font-weight: 800` or `.mono` to Chinese headings/labels, or wrap `position: sticky` onto tall multi-module sidebars that clip on shorter viewports.
-- **Don't** render raw browser `<select>` elements, modal popups for row history, or fake editorial kickers/eyebrows above section titles.
-- **Don't** lower text opacity on solid `#d80011` surfaces or paint every table row with solid red CTA buttons.
+- **Don't** introduce aggressive promotional red headers, full-row red CTA walls, or saturated banner chrome.
+- **Don't** draw one-sided accent bars on rounded rail tiles or cards; use a full hairline border plus a leading status dot or surface tint.
+- **Don't** assign unloaded font weights (such as Inter `800` or JetBrains Mono `500`) or hide keyboard `:focus-visible` rings on search inputs.
+- **Don't** render raw browser `<select>` elements, modal history dialogs, or fake kickers/eyebrows above headings.

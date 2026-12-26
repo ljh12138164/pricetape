@@ -26,6 +26,7 @@ Desktop and mobile web browsers used right before making a subscription purchase
 ## Brand Commitments
 - Name: **PriceTape** (Chinese subtitle: **AI 订阅实时比价**), hosted at `price.ljhboard.cn`.
 - Neutral public index only: never claim endorsement, never handle funds/credentials, never show subjective fraud scores—only factual listing tags and observable freshness.
+- Calm, low-chromatic-noise visual tone: prefer restrained neutral surfaces, monochrome primary actions, and cool analytical data accents over aggressive promotional red walls.
 
 ## Evidence on Hand
 - Live Go API (`apps/api`) currently aggregating 34 verified zero-WAF public stores (~285+ live in-stock offers across all 6 brands, with real prices, stock counts, delivery labels, risk flags, freshness timestamps, live verification latency ~160–350ms, and 30-day change history).
