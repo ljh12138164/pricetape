@@ -51,9 +51,8 @@ func (m *MemStore) Close()                                        {}
 func (m *MemStore) Ping(context.Context) error                    { return nil }
 func (m *MemStore) Migrate(context.Context, string) error         { return nil }
 
-func (m *MemStore) SyncCatalog(_ context.Context, cat config.CatalogFile) error {
+func (m *MemStore) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	now := time.Now()
 	for _, p := range cat.Products {
 		m.products[p.Slug] = p
@@ -84,6 +83,21 @@ func (m *MemStore) SyncCatalog(_ context.Context, cat config.CatalogFile) error 
 				NextCollectAt: now,
 			}
 		}
+	}
+	affectedSet := make(map[string]struct{})
+	for _, rec := range m.offers {
+		if rec.isActive && !m.shopEnabledLocked(rec.offer.ShopToken) {
+			rec.isActive = false
+			affectedSet[rec.offer.ProductSlug] = struct{}{}
+		}
+	}
+	m.mu.Unlock()
+	if len(affectedSet) > 0 {
+		affected := make([]string, 0, len(affectedSet))
+		for slug := range affectedSet {
+			affected = append(affected, slug)
+		}
+		return m.RecomputeAnomalies(ctx, affected)
 	}
 	return nil
 }
@@ -127,7 +141,11 @@ func (m *MemStore) UpsertShopOffers(
 	affected := make(map[string]struct{})
 	seen := make(map[string]struct{}, len(inputs))
 
-	sh := m.shops[shop.Token]
+	sh, exists := m.shops[shop.Token]
+	if !exists {
+		sh = shop
+		sh.Enabled = true
+	}
 	if shopName != "" {
 		sh.Name = shopName
 	}
@@ -256,18 +274,33 @@ func (m *MemStore) UpsertShopOffers(
 	return outcome, nil
 }
 
-func (m *MemStore) RecordShopFailure(_ context.Context, token string, errMsg string, nextCollectAt time.Time, _ int) error {
+func (m *MemStore) RecordShopFailure(_ context.Context, token string, errMsg string, nextCollectAt time.Time, _ int) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if sh, ok := m.shops[token]; ok {
-		now := time.Now()
-		sh.ConsecutiveFails++
-		sh.LastError = errMsg
-		sh.LastCollectedAt = &now
-		sh.NextCollectAt = nextCollectAt
-		m.shops[token] = sh
+	sh, ok := m.shops[token]
+	if !ok {
+		return nil, nil
 	}
-	return nil
+	sh.ConsecutiveFails++
+	sh.LastError = errMsg
+	sh.NextCollectAt = nextCollectAt
+	m.shops[token] = sh
+
+	var affected []string
+	if sh.ConsecutiveFails >= StaleFailureThreshold {
+		cutoff := time.Now().Add(-StaleOfferGrace)
+		affectedSet := make(map[string]struct{})
+		for _, rec := range m.offers {
+			if rec.offer.ShopToken == token && rec.isActive && !freshTime(rec.offer).After(cutoff) {
+				rec.isActive = false
+				affectedSet[rec.offer.ProductSlug] = struct{}{}
+			}
+		}
+		for slug := range affectedSet {
+			affected = append(affected, slug)
+		}
+	}
+	return affected, nil
 }
 
 func (m *MemStore) RecomputeAnomalies(_ context.Context, productSlugs []string) error {
@@ -282,7 +315,7 @@ func (m *MemStore) RecomputeAnomalies(_ context.Context, productSlugs []string) 
 	defer m.mu.Unlock()
 	var cands []domain.AnomalyCandidate
 	for _, rec := range m.offers {
-		if !rec.isActive {
+		if !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) {
 			continue
 		}
 		if _, ok := slugSet[rec.offer.ProductSlug]; !ok {
@@ -328,7 +361,7 @@ func (m *MemStore) ListProducts(_ context.Context) ([]domain.ProductSummary, err
 		var prices []float64
 		shopSet := make(map[string]struct{})
 		for _, rec := range m.offers {
-			if !rec.isActive || rec.offer.ProductSlug != p.Slug {
+			if !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) || rec.offer.ProductSlug != p.Slug {
 				continue
 			}
 			ps.OfferCount++
@@ -382,7 +415,7 @@ func (m *MemStore) ListProductOffers(_ context.Context, f OfferFilter) ([]domain
 
 	var out []domain.Offer
 	for _, rec := range m.offers {
-		if !rec.isActive || rec.offer.ProductSlug != f.ProductSlug || (f.AfterID != nil && rec.offer.ID <= *f.AfterID) {
+		if !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) || rec.offer.ProductSlug != f.ProductSlug || (f.AfterID != nil && rec.offer.ID <= *f.AfterID) {
 			continue
 		}
 		of := m.hydratedOfferLocked(rec.offer)
@@ -448,7 +481,7 @@ func (m *MemStore) GetOffer(_ context.Context, id int64) (*domain.Offer, error) 
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	rec, ok := m.offers[id]
-	if !ok || !rec.isActive {
+	if !ok || !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) {
 		return nil, nil
 	}
 	of := m.hydratedOfferLocked(rec.offer)
@@ -524,7 +557,7 @@ func (m *MemStore) ListRecentFeedEvents(_ context.Context, limit int) ([]domain.
 	var out []domain.FeedEvent
 	for offerID, list := range m.history {
 		rec, ok := m.offers[offerID]
-		if !ok || !rec.isActive || rec.offer.IsAnomaly {
+		if !ok || !rec.isActive || !m.shopEnabledLocked(rec.offer.ShopToken) || rec.offer.IsAnomaly {
 			continue
 		}
 		of := m.hydratedOfferLocked(rec.offer)
@@ -573,6 +606,11 @@ func (m *MemStore) appendHistoryLocked(offerID int64, price float64, currency st
 			RecordedAt: ts,
 		},
 	})
+}
+
+func (m *MemStore) shopEnabledLocked(token string) bool {
+	sh, ok := m.shops[token]
+	return !ok || sh.Enabled
 }
 
 func (m *MemStore) hydratedOfferLocked(of domain.Offer) domain.Offer {

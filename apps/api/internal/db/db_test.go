@@ -157,3 +157,106 @@ func TestReclassificationRefreshesBothPriceGroups(t *testing.T) {
 		t.Fatalf("need to recompute both Plus and Pro medians, got %v", got)
 	}
 }
+
+func TestDisabledShopOffersExcludedAndDeactivated(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemStore()
+	cat := config.CatalogFile{
+		Products: []config.ProductSeed{{Slug: "claude-max", Brand: "Anthropic", DisplayName: "Claude Max", OfficialPriceUSD: 100, OfficialPeriod: "month", SortOrder: 40}},
+		Sources: []config.SourceSeed{
+			{Token: "dead-shop", Name: "Dead", Platform: "acg-faka", BaseURL: "https://dead.example", Tier: domain.TierWarm, Enabled: true},
+			{Token: "live-shop", Name: "Live", Platform: "acg-faka", BaseURL: "https://live.example", Tier: domain.TierWarm, Enabled: true},
+		},
+	}
+	if err := repo.SyncCatalog(ctx, cat); err != nil {
+		t.Fatal(err)
+	}
+	schedule := func(bool, bool) (string, time.Time) { return domain.TierWarm, time.Now().Add(15 * time.Minute) }
+	if _, err := repo.UpsertShopOffers(ctx, domain.Shop{Token: "dead-shop"}, "", 1, []UpsertOfferInput{{
+		SourceKey: "d1", ProductSlug: "claude-max", DeliveryType: domain.DeliveryDirectRecharge,
+		Title: "Claude Max 5X", Price: 720, Currency: "CNY", InStock: true, SourceURL: "https://dead.example/1",
+	}}, schedule, 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.UpsertShopOffers(ctx, domain.Shop{Token: "live-shop"}, "", 1, []UpsertOfferInput{{
+		SourceKey: "l1", ProductSlug: "claude-max", DeliveryType: domain.DeliveryDirectRecharge,
+		Title: "Claude Max 5X", Price: 730, Currency: "CNY", InStock: true, SourceURL: "https://live.example/1",
+	}}, schedule, 10); err != nil {
+		t.Fatal(err)
+	}
+
+	// Disabling dead-shop in catalog must deactivate its offers and update product lowest price immediately.
+	cat.Sources[0].Enabled = false
+	if err := repo.SyncCatalog(ctx, cat); err != nil {
+		t.Fatal(err)
+	}
+	prods, err := repo.ListProducts(ctx)
+	if err != nil || len(prods) != 1 || prods[0].LowestPriceCNY == nil || *prods[0].LowestPriceCNY != 730 {
+		t.Fatalf("expected lowest price 730 after disabling dead-shop, got %+v err=%v", prods, err)
+	}
+	offers, err := repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "claude-max", InStockOnly: true})
+	if err != nil || len(offers) != 1 || offers[0].ShopToken != "live-shop" {
+		t.Fatalf("expected only live-shop offer, got %+v err=%v", offers, err)
+	}
+}
+
+func TestRecordShopFailurePreservesLastCollectedAndDeactivatesStaleOffers(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemStore()
+	cat := config.CatalogFile{
+		Products: []config.ProductSeed{{Slug: "claude-max", Brand: "Anthropic", DisplayName: "Claude Max", OfficialPriceUSD: 100, OfficialPeriod: "month", SortOrder: 40}},
+		Sources:  []config.SourceSeed{{Token: "flaky", Name: "Flaky", Platform: "acg-faka", BaseURL: "https://flaky.example", Tier: domain.TierWarm, Enabled: true}},
+	}
+	if err := repo.SyncCatalog(ctx, cat); err != nil {
+		t.Fatal(err)
+	}
+	schedule := func(bool, bool) (string, time.Time) { return domain.TierWarm, time.Now().Add(15 * time.Minute) }
+	if _, err := repo.UpsertShopOffers(ctx, domain.Shop{Token: "flaky"}, "", 1, []UpsertOfferInput{{
+		SourceKey: "f1", ProductSlug: "claude-max", DeliveryType: domain.DeliveryDirectRecharge,
+		Title: "Claude Max 5X", Price: 720, Currency: "CNY", InStock: true, SourceURL: "https://flaky.example/1",
+	}}, schedule, 10); err != nil {
+		t.Fatal(err)
+	}
+	okAt := *repo.shops["flaky"].LastCollectedAt
+
+	// Make offer older than grace window and verify failures 1..2 keep it active, failure 3 deactivates it.
+	staleTime := time.Now().Add(-(StaleOfferGrace + 5*time.Minute))
+	for _, rec := range repo.offers {
+		rec.offer.LastObservedAt = staleTime
+	}
+	for i := 1; i < StaleFailureThreshold; i++ {
+		affected, err := repo.RecordShopFailure(ctx, "flaky", "timeout", time.Now().Add(5*time.Minute), 100)
+		if err != nil || len(affected) != 0 {
+			t.Fatalf("failure %d should not deactivate yet: affected=%v err=%v", i, affected, err)
+		}
+		if got := repo.shops["flaky"].LastCollectedAt; got == nil || !got.Equal(okAt) {
+			t.Fatalf("RecordShopFailure overwrote LastCollectedAt: got %v want %v", got, okAt)
+		}
+	}
+	affected, err := repo.RecordShopFailure(ctx, "flaky", "timeout", time.Now().Add(20*time.Minute), 100)
+	if err != nil || len(affected) != 1 || affected[0] != "claude-max" {
+		t.Fatalf("failure %d should deactivate stale claude-max offer: affected=%v err=%v", StaleFailureThreshold, affected, err)
+	}
+	offers, err := repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "claude-max", InStockOnly: true})
+	if err != nil || len(offers) != 0 {
+		t.Fatalf("expected 0 active offers after stale deactivation, got %d err=%v", len(offers), err)
+	}
+
+	// A fresh offer (within grace window) must survive repeated failures without premature deactivation.
+	if _, err := repo.UpsertShopOffers(ctx, domain.Shop{Token: "flaky"}, "", 1, []UpsertOfferInput{{
+		SourceKey: "f1", ProductSlug: "claude-max", DeliveryType: domain.DeliveryDirectRecharge,
+		Title: "Claude Max 5X", Price: 725, Currency: "CNY", InStock: true, SourceURL: "https://flaky.example/1",
+	}}, schedule, 10); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= StaleFailureThreshold; i++ {
+		affected, err := repo.RecordShopFailure(ctx, "flaky", "timeout", time.Now().Add(5*time.Minute), 100)
+		if err != nil || len(affected) != 0 {
+			t.Fatalf("fresh offer must not be deactivated on failure %d: affected=%v err=%v", i, affected, err)
+		}
+	}
+	offers, err = repo.ListProductOffers(ctx, OfferFilter{ProductSlug: "claude-max", InStockOnly: true})
+	if err != nil || len(offers) != 1 || offers[0].Price != 725 {
+		t.Fatalf("expected reactivated fresh offer to stay active, got %+v err=%v", offers, err)
+	}
+}

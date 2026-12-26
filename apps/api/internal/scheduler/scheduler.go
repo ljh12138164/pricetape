@@ -118,9 +118,9 @@ func (s *Scheduler) runDue(ctx context.Context, all bool) (okCount, errCount int
 			affected, err := s.collectShop(ctx, shop)
 			if err != nil {
 				errAtomic.Add(1)
-				return
+			} else {
+				okAtomic.Add(1)
 			}
-			okAtomic.Add(1)
 			if len(affected) > 0 {
 				if err := s.store.RecomputeAnomalies(ctx, affected); err != nil {
 					s.logger.Warn("recompute anomalies failed", "shop", shop.Token, "err", err)
@@ -148,11 +148,15 @@ func (s *Scheduler) collectShop(ctx context.Context, sh domain.Shop) ([]string, 
 	durMs := int(time.Since(start).Milliseconds())
 	if err != nil {
 		nextAt := NextFailureCollectAt(time.Now(), sh.ConsecutiveFails+1, errors.Is(err, connectors.ErrWAFOrRateLimited))
-		_ = s.store.RecordShopFailure(ctx, sh.Token, err.Error(), nextAt, durMs)
+		affected, recErr := s.store.RecordShopFailure(ctx, sh.Token, err.Error(), nextAt, durMs)
+		if recErr != nil {
+			s.logger.Warn("record shop failure failed", "shop", sh.Token, "err", recErr)
+		}
 		s.logger.Warn("shop collect failed",
 			"shop", sh.Token, "platform", sh.Platform, "fails", sh.ConsecutiveFails+1,
+			"deactivated_products", len(affected),
 			"next_at", nextAt.Format(time.RFC3339), "err", err)
-		return nil, err
+		return affected, err
 	}
 
 	inputs, stats := MatchOffers(rawItems)

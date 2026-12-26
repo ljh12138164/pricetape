@@ -32,7 +32,7 @@ type Repository interface {
 		scheduleNext func(anyInStock, anyChanged bool) (tier string, nextCollectAt time.Time),
 		durationMs int,
 	) (ShopSyncOutcome, error)
-	RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) error
+	RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) ([]string, error)
 	RecomputeAnomalies(ctx context.Context, productSlugs []string) error
 	ListProducts(ctx context.Context) ([]domain.ProductSummary, error)
 	ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error)
@@ -41,6 +41,13 @@ type Repository interface {
 	GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error)
 	ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error)
 }
+
+const (
+	// Deactivate stale offers after repeated failures once the grace window has elapsed,
+	// avoiding churn on intermittent single-run timeouts while preventing dead shops from skewing prices.
+	StaleFailureThreshold = 3
+	StaleOfferGrace       = 2 * time.Hour
+)
 
 type Store struct {
 	pool *pgxpool.Pool
@@ -155,7 +162,41 @@ func (s *Store) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
 		}
 	}
 
-	return tx.Commit(ctx)
+	seenAffected := make(map[string]struct{})
+	deactRows, err := tx.Query(ctx, `
+		UPDATE offers o SET is_active = FALSE
+		FROM shops s
+		WHERE o.shop_token = s.token AND o.is_active = TRUE AND s.enabled = FALSE
+		RETURNING o.product_slug`)
+	if err != nil {
+		return fmt.Errorf("deactivate disabled shop offers: %w", err)
+	}
+	for deactRows.Next() {
+		var slug string
+		if err := deactRows.Scan(&slug); err != nil {
+			deactRows.Close()
+			return err
+		}
+		seenAffected[slug] = struct{}{}
+	}
+	deactRows.Close()
+	if err := deactRows.Err(); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if len(seenAffected) > 0 {
+		affected := make([]string, 0, len(seenAffected))
+		for slug := range seenAffected {
+			affected = append(affected, slug)
+		}
+		if err := s.RecomputeAnomalies(ctx, affected); err != nil {
+			return fmt.Errorf("recompute anomalies after disabling shops: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *Store) ListDueShops(ctx context.Context, all bool) ([]domain.Shop, error) {
@@ -417,35 +458,72 @@ func (s *Store) UpsertShopOffers(
 	return outcome, nil
 }
 
-func (s *Store) RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) error {
+func (s *Store) RecordShopFailure(ctx context.Context, token string, errMsg string, nextCollectAt time.Time, durationMs int) ([]string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback(ctx)
 
 	if len(errMsg) > 500 {
 		errMsg = errMsg[:500]
 	}
-	if _, err := tx.Exec(ctx, `
+	var newFails int
+	if err := tx.QueryRow(ctx, `
 		UPDATE shops SET
 			consecutive_fails = consecutive_fails + 1,
 			last_error = $2,
-			last_collected_at = NOW(),
 			next_collect_at = $3
-		WHERE token = $1`,
+		WHERE token = $1
+		RETURNING consecutive_fails`,
 		token, errMsg, nextCollectAt,
-	); err != nil {
-		return err
+	).Scan(&newFails); err != nil {
+		return nil, err
 	}
+
+	var affected []string
+	if newFails >= StaleFailureThreshold {
+		cutoff := time.Now().Add(-StaleOfferGrace)
+		rows, err := tx.Query(ctx, `
+			UPDATE offers SET is_active = FALSE
+			WHERE shop_token = $1
+			  AND is_active = TRUE
+			  AND GREATEST(last_observed_at, COALESCE(last_verified_at, last_observed_at)) <= $2
+			RETURNING product_slug`,
+			token, cutoff,
+		)
+		if err != nil {
+			return nil, err
+		}
+		seen := make(map[string]struct{})
+		for rows.Next() {
+			var slug string
+			if err := rows.Scan(&slug); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			seen[slug] = struct{}{}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for slug := range seen {
+			affected = append(affected, slug)
+		}
+	}
+
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO collect_runs (shop_token, status, duration_ms, error_message)
 		VALUES ($1, 'error', $2, $3)`,
 		token, durationMs, errMsg,
 	); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return affected, nil
 }
 
 func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) error {
@@ -453,10 +531,11 @@ func (s *Store) RecomputeAnomalies(ctx context.Context, productSlugs []string) e
 		return nil
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, product_slug, delivery_type, title, variant_name, price::double precision, currency, in_stock
-		FROM offers
-		WHERE is_active = TRUE AND product_slug = ANY($1)
-		ORDER BY id`,
+		SELECT o.id, o.product_slug, o.delivery_type, o.title, o.variant_name, o.price::double precision, o.currency, o.in_stock
+		FROM offers o
+		JOIN shops s ON s.token = o.shop_token
+		WHERE o.is_active = TRUE AND s.enabled = TRUE AND o.product_slug = ANY($1)
+		ORDER BY o.id`,
 		productSlugs,
 	)
 	if err != nil {
@@ -502,16 +581,17 @@ func (s *Store) ListProducts(ctx context.Context) ([]domain.ProductSummary, erro
 		SELECT
 			p.slug, p.brand, p.display_name, p.subtitle,
 			p.official_price_usd::double precision, p.official_period, p.official_url, p.sort_order,
-			MIN(CASE WHEN o.is_active AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY' THEN o.price::double precision END) AS lowest_cny,
+			MIN(CASE WHEN o.is_active AND s.enabled AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY' THEN o.price::double precision END) AS lowest_cny,
 			PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY o.price::double precision)
-				FILTER (WHERE o.is_active AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY') AS median_cny,
-			COUNT(o.id) FILTER (WHERE o.is_active) AS offer_count,
-			COUNT(o.id) FILTER (WHERE o.is_active AND o.in_stock AND NOT o.is_anomaly) AS in_stock_count,
-			COUNT(o.id) FILTER (WHERE o.is_active AND o.is_anomaly) AS anomaly_count,
-			COUNT(DISTINCT o.shop_token) FILTER (WHERE o.is_active) AS shop_count,
-			MAX(GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at))) FILTER (WHERE o.is_active) AS latest_observed_at
+				FILTER (WHERE o.is_active AND s.enabled AND o.in_stock AND NOT o.is_anomaly AND o.currency = 'CNY') AS median_cny,
+			COUNT(o.id) FILTER (WHERE o.is_active AND s.enabled) AS offer_count,
+			COUNT(o.id) FILTER (WHERE o.is_active AND s.enabled AND o.in_stock AND NOT o.is_anomaly) AS in_stock_count,
+			COUNT(o.id) FILTER (WHERE o.is_active AND s.enabled AND o.is_anomaly) AS anomaly_count,
+			COUNT(DISTINCT o.shop_token) FILTER (WHERE o.is_active AND s.enabled) AS shop_count,
+			MAX(GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at))) FILTER (WHERE o.is_active AND s.enabled) AS latest_observed_at
 		FROM products p
 		LEFT JOIN offers o ON o.product_slug = p.slug
+		LEFT JOIN shops s ON s.token = o.shop_token
 		GROUP BY p.slug
 		ORDER BY p.sort_order ASC, p.slug ASC`)
 	if err != nil {
@@ -552,7 +632,7 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		f.Limit = 100
 	}
 	args := []any{f.ProductSlug}
-	conds := []string{"o.is_active = TRUE", "o.product_slug = $1"}
+	conds := []string{"o.is_active = TRUE", "s.enabled = TRUE", "o.product_slug = $1"}
 
 	if f.DeliveryType != "" && f.DeliveryType != "all" {
 		args = append(args, f.DeliveryType)
@@ -629,7 +709,7 @@ func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
 			o.first_seen_at, o.last_observed_at, o.last_verified_at, o.last_changed_at
 		FROM offers o
 		JOIN shops s ON s.token = o.shop_token
-		WHERE o.id = $1 AND o.is_active = TRUE`, id)
+		WHERE o.id = $1 AND o.is_active = TRUE AND s.enabled = TRUE`, id)
 	of, err := scanOffer(row)
 	if err == pgx.ErrNoRows {
 		return nil, nil
@@ -740,7 +820,7 @@ func (s *Store) ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.F
 		JOIN products p ON p.slug = o.product_slug
 		JOIN shops s ON s.token = o.shop_token
 		WHERE h.event_type IN ('price_drop', 'restock')
-		  AND o.is_active = TRUE AND o.is_anomaly = FALSE
+		  AND o.is_active = TRUE AND s.enabled = TRUE AND o.is_anomaly = FALSE
 		ORDER BY h.recorded_at DESC
 		LIMIT $1`, limit)
 	if err != nil {
