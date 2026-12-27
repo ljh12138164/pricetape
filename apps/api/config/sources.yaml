@@ -1764,6 +1764,59 @@ sources:
     verifiable: true
     enabled: true
 
+  # Public CNY listings verified from Beijing on 2026-12-27.
+  - token: acg-faka-xorist.cc
+    name: xorist.cc
+    platform: acg-faka
+    base_url: https://xorist.cc
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-next-www.gptxxxuu.com
+    name: www.gptxxxuu.com
+    platform: dujiao-next
+    base_url: https://www.gptxxxuu.com
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: dujiao-next-zoksho.cc.cd
+    name: zoksho.cc.cd
+    platform: dujiao-next
+    base_url: https://zoksho.cc.cd
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-kxy368
+    name: www.kxy368.cn
+    platform: schema-org
+    base_url: https://www.kxy368.cn/product/chatgpt-plus-card
+    product_paths:
+      - /product/chatgpt-plus-ios-30
+      - /product/chatgpt-pro-20x-renew
+      - /product/claude-pro-monthly
+      - /product/chatgpt-pro-5x-card
+      - /product/grok-super-3m
+      - /product/chatgpt-pro-500-25x-egypt-30
+      - /product/chatgpt-pro-20x-ios-30
+      - /product/chatgpt-pro-5x-ios-30
+      - /product/claude-max-20x-monthly
+      - /product/chatgpt-pro-20x-monthly
+      - /product/claude-max-5x-monthly
+      - /product/supergrok-monthly
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-oai123
+    name: www.oai123.com
+    platform: schema-org
+    base_url: https://www.oai123.com/product/chatgpt-plus
+    product_paths:
+      - /product/chatgpt-pro-20x
+      - /product/chatgpt-pro-50x
+    tier: warm
+    verifiable: true
+    enabled: true
+
   # 16688 public JSON POST API template (enable on China-mainland ECS where direct JSON is served without WAF)
   - token: 16688-S151675
     name: 平头哥AI源头直供

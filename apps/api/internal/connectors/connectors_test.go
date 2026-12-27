@@ -478,3 +478,35 @@ func TestLiveSeedSmoke(t *testing.T) {
 	t.Logf("acg-faka fk.ybkjs.top => shop=%q items=%d sample=%q price=%.2f inStock=%v",
 		name2, len(items2), items2[0].Title, items2[0].Price, items2[0].InStock)
 }
+
+func TestDujiaoCategoriesOnlyWhenMissing(t *testing.T) {
+	for _, embedded := range []bool{true, false} {
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/api/v1/public/config":
+				io.WriteString(w, `{"data":{"currency":"USD"}}`)
+			case "/api/v1/public/categories":
+				calls.Add(1)
+				w.WriteHeader(http.StatusTooManyRequests)
+			case "/api/v1/public/products":
+				category := "null"
+				if embedded {
+					category = `{"name":"GPT"}`
+				}
+				io.WriteString(w, `{"data":[{"category_id":1,"slug":"plus","title":"Plus","price_amount":20,"category":`+category+`}]}`)
+			}
+		}))
+		conn := NewDujiaoNext(NewTestClient(srv.Client()))
+		_, items, err := conn.FetchShop(context.Background(), srv.URL)
+		srv.Close()
+		if embedded {
+			if err != nil || calls.Load() != 0 || len(items) != 1 || items[0].CategoryName != "GPT" || items[0].Currency != "USD" {
+				t.Fatalf("unexpected metadata request: calls=%d items=%+v err=%v", calls.Load(), items, err)
+			}
+		} else if !errors.Is(err, ErrWAFOrRateLimited) || calls.Load() != 1 || len(items) != 0 {
+			t.Fatalf("did not stop on 429: calls=%d items=%d err=%v", calls.Load(), len(items), err)
+		}
+	}
+}

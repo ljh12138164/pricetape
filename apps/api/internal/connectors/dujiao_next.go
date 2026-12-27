@@ -100,7 +100,7 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 	var cfgResp dujiaoConfigResp
 	if err := d.client.GetJSON(ctx, origin+"/api/v1/public/config", &cfgResp); err != nil {
 		if abortAfterMetadataError(ctx, err) {
-			return shopName, nil, err
+			return shopName, nil, fmt.Errorf("dujiao-next config: %w", err)
 		}
 	} else if cfgResp.StatusCode == 0 {
 		if n := strings.TrimSpace(cfgResp.Data.Brand.SiteName); n != "" {
@@ -113,11 +113,40 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 		}
 	}
 
+	var categories map[int]string
+	const maxPages = 10
+	var items []RawItem
+	for page := 1; page <= maxPages; page++ {
+		endpoint := fmt.Sprintf("%s/api/v1/public/products?page=%d&page_size=100", origin, page)
+		var resp dujiaoProductsResp
+		if err := d.client.GetJSON(ctx, endpoint, &resp); err != nil {
+			return shopName, nil, fmt.Errorf("dujiao-next products page %d: %w", page, err)
+		}
+		if resp.StatusCode != 0 {
+			return shopName, nil, fmt.Errorf("dujiao-next API error: %s", resp.Msg)
+		}
+		for _, p := range resp.Data {
+			if categories == nil && p.CategoryID > 0 && (p.Category == nil || localizedText(p.Category.Name) == "") {
+				categories, err = d.fetchCategories(ctx, origin)
+				if err != nil {
+					return shopName, nil, err
+				}
+			}
+			items = append(items, d.expandProduct(origin, currency, categories, p)...)
+		}
+		if resp.Pagination.TotalPage <= page || len(resp.Data) == 0 {
+			break
+		}
+	}
+	return shopName, items, nil
+}
+
+func (d *DujiaoNext) fetchCategories(ctx context.Context, origin string) (map[int]string, error) {
 	categories := make(map[int]string)
 	var catResp dujiaoCategoriesResp
 	if err := d.client.GetJSON(ctx, origin+"/api/v1/public/categories", &catResp); err != nil {
 		if abortAfterMetadataError(ctx, err) {
-			return shopName, nil, err
+			return nil, fmt.Errorf("dujiao-next categories: %w", err)
 		}
 	} else if catResp.StatusCode == 0 {
 		for _, c := range catResp.Data {
@@ -126,26 +155,7 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 			}
 		}
 	}
-
-	const maxPages = 10
-	var items []RawItem
-	for page := 1; page <= maxPages; page++ {
-		endpoint := fmt.Sprintf("%s/api/v1/public/products?page=%d&page_size=100", origin, page)
-		var resp dujiaoProductsResp
-		if err := d.client.GetJSON(ctx, endpoint, &resp); err != nil {
-			return shopName, nil, err
-		}
-		if resp.StatusCode != 0 {
-			return shopName, nil, fmt.Errorf("dujiao-next API error: %s", resp.Msg)
-		}
-		for _, p := range resp.Data {
-			items = append(items, d.expandProduct(origin, currency, categories, p)...)
-		}
-		if resp.Pagination.TotalPage <= page || len(resp.Data) == 0 {
-			break
-		}
-	}
-	return shopName, items, nil
+	return categories, nil
 }
 
 func (d *DujiaoNext) VerifyItem(ctx context.Context, baseURL, verifyRef, sourceKey string) (*RawItem, error) {

@@ -101,7 +101,7 @@ func main() {
 		return
 	}
 
-	client := connectors.NewSafeClient(15 * time.Second)
+	client := connectors.NewSafeClient(scheduler.ShopTimeout)
 	reg := connectors.NewRegistry(client, cfg.Catalog.Sources...)
 	sched := scheduler.New(store, reg, scheduler.Options{
 		TickInterval: cfg.SchedulerTick,
