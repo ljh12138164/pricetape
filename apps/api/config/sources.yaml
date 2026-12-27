@@ -1848,6 +1848,71 @@ sources:
     verifiable: true
     enabled: true
 
+  # Public Yunmao card catalogs. Each shop has its own slug and shares the same API.
+  - token: yunmao-lufei
+    name: 路飞AI
+    platform: yunmao
+    base_url: https://catfk.com/shop/lufei
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-2l361b33
+    name: 云猫 2L361B33
+    platform: yunmao
+    base_url: https://catfk.com/shop/2L361B33
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-ggbondai
+    name: 肖恩ai
+    platform: yunmao
+    base_url: https://catfk.com/shop/GGbondai
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-aiso
+    name: 爱搜 AISO
+    platform: yunmao
+    base_url: https://catfk.com/shop/aiso
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-aidp
+    name: 云猫 AIDP
+    platform: yunmao
+    base_url: https://catfk.com/shop/AIDP
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-i8wo6j9o
+    name: 自我放飞
+    platform: yunmao
+    base_url: https://catfk.com/shop/I8WO6J9O
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: yunmao-v6j6vkyc
+    name: SLATE KEYS
+    platform: yunmao
+    base_url: https://catfk.com/shop/V6J6VKYC
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  - token: schema-chong-zhen
+    name: www.chong-zhen.com
+    platform: schema-org
+    base_url: https://www.chong-zhen.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
   # 16688 public JSON POST API template (enable on China-mainland ECS where direct JSON is served without WAF)
   - token: 16688-S151675
     name: 平头哥AI源头直供

@@ -68,6 +68,7 @@ func NewRegistry(client *SafeClient, sources ...config.SourceSeed) *Registry {
 	for _, c := range []Connector{
 		NewDujiaoNext(client),
 		NewACGFaka(client),
+		NewYunmao(client),
 		NewPlatform16688(client),
 		NewMerchantJSON(client),
 		schema,

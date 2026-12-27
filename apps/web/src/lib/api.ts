@@ -177,6 +177,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   "acg-faka": "ACG-Faka",
   "schema-org": "Schema.org",
   woocommerce: "WooCommerce",
+  yunmao: "云猫寄售",
   "16688": "16688",
   "merchant-json": "商家 Feed",
 };
