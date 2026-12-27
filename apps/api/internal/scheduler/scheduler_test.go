@@ -6,9 +6,14 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
+	"net/url"
+	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"pricetape/internal/config"
@@ -194,4 +199,56 @@ func TestNextFailureCollectAt(t *testing.T) {
 	if capD != maxBackoff {
 		t.Errorf("expected backoff cap %v, got %v", maxBackoff, capD)
 	}
+}
+
+type flakyShop struct {
+	connectors.Connector
+	err       error
+	connected bool
+	calls     int
+}
+
+func (s *flakyShop) FetchShop(ctx context.Context, _ string) (string, []connectors.RawItem, error) {
+	s.calls++
+	if s.connected {
+		httptrace.ContextClientTrace(ctx).GotConn(httptrace.GotConnInfo{})
+	}
+	if s.calls == 1 {
+		return "", nil, s.err
+	}
+	return "test", []connectors.RawItem{{SourceKey: "plus"}}, nil
+}
+
+func TestRetryOnlyBeforeFirstHTTPConnection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now()
+		dns := &net.DNSError{IsNotFound: true, Err: "no such host"}
+		dial := &net.OpError{Op: "dial", Err: context.DeadlineExceeded}
+		for _, tc := range []struct {
+			err       error
+			connected bool
+			want      int
+		}{
+			{&url.Error{Op: "Get", Err: dns}, false, 2},
+			{dial, false, 2},
+			{&net.OpError{Op: "dial", Err: syscall.ENETUNREACH}, false, 2},
+			{dns, true, 1}, {dial, true, 1},
+			{connectors.ErrWAFOrRateLimited, true, 1}, {connectors.ErrTLSHandshake, false, 1},
+			{connectors.ErrNonPublicURL, false, 1}, {context.DeadlineExceeded, true, 1},
+		} {
+			s := &flakyShop{err: tc.err, connected: tc.connected}
+			sh := domain.Shop{LastCollectedAt: &now}
+			_, items, err := fetchShop(context.Background(), s, sh)
+			if s.calls != tc.want || (tc.want == 2 && (err != nil || len(items) != 1)) || (tc.want == 1 && err != tc.err) {
+				t.Errorf("%v connected=%t calls=%d err=%v", tc.err, tc.connected, s.calls, err)
+			}
+		}
+		s := &flakyShop{err: dns}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_, _, err := fetchShop(ctx, s, domain.Shop{LastCollectedAt: &now})
+		if s.calls != 1 || err == nil {
+			t.Fatalf("retried past deadline: calls=%d err=%v", s.calls, err)
+		}
+	})
 }
