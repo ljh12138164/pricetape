@@ -315,3 +315,16 @@ func TestExpiryDuringBackoffRecomputesMedianAndKeepsVerifiedOffers(t *testing.T)
 		t.Fatalf("verification and healthy shops must survive: %+v err=%v", all, err)
 	}
 }
+
+func TestPriceOrderBreaksTiesByID(t *testing.T) {
+	a := domain.Offer{ID: 739, Price: 48, Currency: "CNY", LastObservedAt: time.Now()}
+	b := a
+	b.ID = 740
+	if !compareOfferPrice(a, b, false) || compareOfferPrice(b, a, false) {
+		t.Fatal("equal prices and observation times must use ascending ID")
+	}
+	b.LastObservedAt = a.LastObservedAt.Add(time.Minute)
+	if !compareOfferPrice(b, a, false) {
+		t.Fatal("a newer quote must still come first")
+	}
+}

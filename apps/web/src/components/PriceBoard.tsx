@@ -226,7 +226,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       const bCNY = b.currency === "CNY";
       if (aCNY !== bCNY) return aCNY ? -1 : 1;
       if (a.price !== b.price) return sort === "price_desc" ? b.price - a.price : a.price - b.price;
-      return Date.parse(b.last_observed_at) - Date.parse(a.last_observed_at);
+      return Date.parse(b.last_observed_at) - Date.parse(a.last_observed_at) || a.id - b.id;
     });
     return sorted;
   }, [eligibleOffers, deliveryType, sort]);

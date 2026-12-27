@@ -659,6 +659,9 @@ func compareOfferPrice(a, b domain.Offer, desc bool) bool {
 		}
 		return a.Price < b.Price
 	}
+	if a.LastObservedAt.Equal(b.LastObservedAt) {
+		return a.ID < b.ID
+	}
 	return a.LastObservedAt.After(b.LastObservedAt)
 }
 
