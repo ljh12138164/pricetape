@@ -694,7 +694,8 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		conds = append(conds, fmt.Sprintf("(o.title ILIKE $%d OR o.variant_name ILIKE $%d OR s.name ILIKE $%d)", len(args), len(args), len(args)))
 	}
 
-	orderBy := "o.in_stock DESC, o.is_anomaly ASC, (o.currency = 'CNY') DESC, o.price ASC, o.last_observed_at DESC"
+	// Match the ID-ordered cursor feed when price and timestamp tie on the prerendered page.
+	orderBy := "o.in_stock DESC, o.is_anomaly ASC, (o.currency = 'CNY') DESC, o.price ASC, o.last_observed_at DESC, o.id ASC"
 	switch f.Sort {
 	case "price_desc":
 		orderBy = "o.in_stock DESC, o.is_anomaly ASC, (o.currency = 'CNY') DESC, o.price DESC"
