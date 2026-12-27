@@ -162,7 +162,7 @@ export function OfferDetail() {
 
       <main className="pt-detail-main">
         {status === "loading" && (
-          <section className="pt-detail-card">
+          <section className="pt-detail-card" style={{ minHeight: "75vh" }}>
             <span className="pt-skel-bar" style={{ width: "45%", height: 22, marginBottom: 12 }} />
             <br />
             <span className="pt-skel-bar" style={{ width: "75%", height: 14, marginBottom: 16 }} />

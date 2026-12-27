@@ -136,7 +136,8 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
         </div>
       </div>
 
-      <div id="quote-filters" className="pt-filter-panel" hidden={!open}>
+      {open && (
+        <div id="quote-filters" className="pt-filter-panel">
         <div>
           购买方式
           <Select value={f.deliveryType} onValueChange={(deliveryType) => onChange({ deliveryType })} options={DELIVERY_OPTIONS} ariaLabel="购买方式" />
@@ -190,7 +191,8 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
           排除标题或规格中的词
           <input type="text" value={f.exclude} placeholder="如 拼车，合租，试用" onChange={(e) => onChange({ exclude: e.target.value })} />
         </label>
-      </div>
+        </div>
+      )}
     </>
   );
 }

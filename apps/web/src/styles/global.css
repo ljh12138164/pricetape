@@ -1639,6 +1639,8 @@ input:focus-visible,
   .pt-row {
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
   }
   .pt-row td {
     padding: 2px 0;
