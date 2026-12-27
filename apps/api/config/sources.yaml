@@ -1816,6 +1816,37 @@ sources:
     tier: warm
     verifiable: true
     enabled: true
+  - token: schema-alacc
+    name: alacc.cc
+    platform: schema-org
+    base_url: https://alacc.cc/product/chatgpt-plus
+    product_paths:
+      - /product/chatgpt-pro100
+      - /product/chatgpt-pro200
+      - /product/chatgpt-promax
+      - /product/gemini-pro
+      - /product/gemini-ultra5x
+      - /product/gemini-ultra20x
+      - /product/grok-premium
+      - /product/grok-super
+    tier: warm
+    verifiable: true
+    enabled: true
+  - token: schema-tangguo
+    name: tangguo.app
+    platform: schema-org
+    base_url: https://tangguo.app/store/plans/chatgpt/tier-1
+    product_paths:
+      - /store/plans/chatgpt/tier-2
+      - /store/plans/chatgpt/tier-3
+      - /store/plans/chatgpt/tier-5
+      - /store/plans/gemini/tier-2
+      - /store/plans/gemini/tier-3
+      - /store/plans/grok/tier-2
+      - /store/plans/grok/tier-3
+    tier: warm
+    verifiable: true
+    enabled: true
 
   # 16688 public JSON POST API template (enable on China-mainland ECS where direct JSON is served without WAF)
   - token: 16688-S151675
