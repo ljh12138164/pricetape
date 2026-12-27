@@ -180,9 +180,3 @@ export const PLATFORM_LABELS: Record<string, string> = {
   "16688": "16688",
   "merchant-json": "商家 Feed",
 };
-
-export const TIER_LABELS: Record<string, string> = {
-  hot: "每 5 分",
-  warm: "每 15 分",
-  cold: "每 2 小时",
-};
