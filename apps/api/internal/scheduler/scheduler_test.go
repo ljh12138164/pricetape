@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -224,6 +225,7 @@ func TestRetryOnlyBeforeFirstHTTPConnection(t *testing.T) {
 		now := time.Now()
 		dns := &net.DNSError{IsNotFound: true, Err: "no such host"}
 		dial := &net.OpError{Op: "dial", Err: context.DeadlineExceeded}
+		tlsTimeout := fmt.Errorf("%w: %w", connectors.ErrTLSHandshake, &net.DNSError{IsTimeout: true, Err: "TLS handshake timeout"})
 		for _, tc := range []struct {
 			err       error
 			connected bool
@@ -232,6 +234,8 @@ func TestRetryOnlyBeforeFirstHTTPConnection(t *testing.T) {
 			{&url.Error{Op: "Get", Err: dns}, false, 2},
 			{dial, false, 2},
 			{&net.OpError{Op: "dial", Err: syscall.ENETUNREACH}, false, 2},
+			{tlsTimeout, false, 2},
+			{tlsTimeout, true, 1},
 			{dns, true, 1}, {dial, true, 1},
 			{connectors.ErrWAFOrRateLimited, true, 1}, {connectors.ErrTLSHandshake, false, 1},
 			{connectors.ErrNonPublicURL, false, 1}, {context.DeadlineExceeded, true, 1},

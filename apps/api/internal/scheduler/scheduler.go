@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	ShopTimeout           = 25 * time.Second
+	ShopTimeout           = 35 * time.Second
 	demoteAfterInactivity = 72 * time.Hour
 	maxBackoff            = 6 * time.Hour
 	interShopCooldown     = 200 * time.Millisecond
@@ -204,9 +204,11 @@ func fetchShop(ctx context.Context, conn connectors.Connector, sh domain.Shop) (
 	}
 	var dns *net.DNSError
 	var op *net.OpError
+	var netErr net.Error
 	retryDNS := errors.As(err, &dns) && (dns.IsNotFound || dns.Timeout() || dns.Temporary())
 	retryDial := errors.As(err, &op) && op.Op == "dial" && (op.Timeout() || errors.Is(op, syscall.ENETUNREACH))
-	if !retryDNS && !retryDial {
+	retryTLSTimeout := errors.Is(err, connectors.ErrTLSHandshake) && errors.As(err, &netErr) && netErr.Timeout()
+	if !retryDNS && !retryDial && !retryTLSTimeout {
 		return name, items, err
 	}
 	select {

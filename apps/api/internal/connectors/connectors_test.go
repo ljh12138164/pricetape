@@ -225,6 +225,31 @@ func TestACGFakaFetchAndVerify(t *testing.T) {
 	}
 }
 
+func TestACGFakaSkipsCategoriesWhenEmbedded(t *testing.T) {
+	var dataCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/user/api/index/data" {
+			dataCalls.Add(1)
+			_, _ = w.Write([]byte(`{"code":200,"data":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":200,"msg":"success","data":[
+			{"id":1,"category_id":4,"category":{"id":4,"name":"GPT"},"name":"ChatGPT Plus","price":120,"status":1,"hide":0,"stock":5}
+		]}`))
+	}))
+	defer srv.Close()
+
+	c := NewACGFaka(NewTestClient(srv.Client()))
+	_, items, err := c.FetchShop(context.Background(), srv.URL)
+	if err != nil || len(items) != 1 || items[0].CategoryName != "GPT" {
+		t.Fatalf("FetchShop failed: items=%+v err=%v", items, err)
+	}
+	if dataCalls.Load() != 0 {
+		t.Fatalf("expected /user/api/index/data to be skipped when category is embedded, got %d calls", dataCalls.Load())
+	}
+}
+
 func TestPlatform16688FetchAndVerify(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

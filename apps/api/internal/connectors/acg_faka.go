@@ -59,26 +59,39 @@ func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawI
 	}
 	origin := strings.TrimRight(u.Scheme+"://"+u.Host, "/")
 
-	categories := make(map[int]string)
-	var catResp acgCategoryResp
-	if err := a.client.GetJSON(ctx, origin+"/user/api/index/data", &catResp); err != nil {
-		if abortAfterMetadataError(ctx, err) {
-			return "", nil, err
-		}
-	} else if catResp.Code == 200 {
-		for _, c := range catResp.Data {
-			if name := strings.TrimSpace(c.Name); name != "" {
-				categories[c.ID] = name
-			}
-		}
-	}
-
 	var resp acgCommodityResp
 	if err := a.client.GetJSON(ctx, origin+"/user/api/index/commodity", &resp); err != nil {
 		return "", nil, err
 	}
 	if resp.Code != 200 {
 		return "", nil, fmt.Errorf("acg-faka API error: %s", resp.Msg)
+	}
+
+	needCategories := false
+	for _, c := range resp.Data {
+		if c.ID <= 0 || c.Status != 1 || c.Hide == 1 || strings.TrimSpace(c.Name) == "" {
+			continue
+		}
+		if (c.Category == nil || strings.TrimSpace(c.Category.Name) == "") && c.CategoryID > 0 {
+			needCategories = true
+			break
+		}
+	}
+
+	categories := make(map[int]string)
+	if needCategories {
+		var catResp acgCategoryResp
+		if err := a.client.GetJSON(ctx, origin+"/user/api/index/data", &catResp); err != nil {
+			if abortAfterMetadataError(ctx, err) {
+				return "", nil, err
+			}
+		} else if catResp.Code == 200 {
+			for _, c := range catResp.Data {
+				if name := strings.TrimSpace(c.Name); name != "" {
+					categories[c.ID] = name
+				}
+			}
+		}
 	}
 
 	items := make([]RawItem, 0, len(resp.Data))

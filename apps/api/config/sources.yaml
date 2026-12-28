@@ -517,7 +517,7 @@ sources:
     base_url: https://rainy.0860342.xyz
     tier: warm
     verifiable: true
-    enabled: true
+    enabled: false # DNS NXDOMAIN globally verified 2026-12-28
   - token: dujiao-s-ka8
     name: s.ka8.ai
     platform: dujiao-next
@@ -1909,6 +1909,111 @@ sources:
     name: www.chong-zhen.com
     platform: schema-org
     base_url: https://www.chong-zhen.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  # Verified Beijing-ECS-reachable public catalogs added 2026-12-28
+  - token: dujiao-91aivip
+    name: 91AIVIP
+    platform: dujiao-next
+    base_url: https://91aivip.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-iosvv
+    name: 草帽工坊
+    platform: dujiao-next
+    base_url: https://iosvv.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-paocn
+    name: GPT数字服务中心
+    platform: dujiao-next
+    base_url: https://paocn.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-gpt-buy
+    name: GPT-Buy
+    platform: dujiao-next
+    base_url: https://www.gpt-buy.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-ycloudshop
+    name: ycloudshop.com
+    platform: acg-faka
+    base_url: https://ycloudshop.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-didushan
+    name: store.didushan.com
+    platform: acg-faka
+    base_url: https://store.didushan.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-buy-xu-ai
+    name: buy.xu-ai.top
+    platform: acg-faka
+    base_url: https://buy.xu-ai.top
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-cursorvip
+    name: shop.cursorvip.com
+    platform: acg-faka
+    base_url: https://shop.cursorvip.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: woo-vneedai
+    name: vneedai.com
+    platform: woocommerce
+    base_url: https://vneedai.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-nova-shop
+    name: Lil Ant
+    platform: schema-org
+    base_url: https://purchase.nova-shop.work/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-chongpay
+    name: ChongPay
+    platform: schema-org
+    base_url: https://chongpay.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-guguji
+    name: 咕咕鸡推特蓝V代充
+    platform: schema-org
+    base_url: https://guguji.cc.cd/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-getgemini
+    name: Gemini 代充
+    platform: schema-org
+    base_url: https://getgemini.net/
     tier: warm
     verifiable: true
     enabled: true
