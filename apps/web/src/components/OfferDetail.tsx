@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import {
   ArrowLeft,
   Check,
@@ -162,13 +163,97 @@ export function OfferDetail() {
 
       <main className="pt-detail-main">
         {status === "loading" && (
-          <section className="pt-detail-card" style={{ minHeight: "75vh" }}>
-            <span className="pt-skel-bar" style={{ width: "45%", height: 22, marginBottom: 12 }} />
-            <br />
-            <span className="pt-skel-bar" style={{ width: "75%", height: 14, marginBottom: 16 }} />
-            <br />
-            <span className="pt-skel-bar" style={{ width: "100%", height: 96 }} />
-          </section>
+          <SkeletonTheme baseColor="var(--skel-base)" highlightColor="var(--skel-highlight)" duration={1.4}>
+            <div aria-busy="true" aria-label="正在加载报价详情" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <section className="pt-detail-card">
+                <div className="pt-detail-hero">
+                  <div className="pt-detail-hero-left">
+                    <div className="pt-detail-kicker">
+                      <Skeleton width={76} height={13} />
+                      <Skeleton width={92} height={13} />
+                      <Skeleton width={108} height={13} />
+                    </div>
+                    <div className="pt-detail-title">
+                      <Skeleton width="88%" height={22} />
+                      <Skeleton width="52%" height={22} style={{ marginTop: 6 }} />
+                    </div>
+                    <div className="pt-tags" style={{ marginTop: 10 }}>
+                      <Skeleton width={64} height={20} borderRadius={4} />
+                      <Skeleton width={52} height={20} borderRadius={4} />
+                      <Skeleton width={68} height={20} borderRadius={4} />
+                    </div>
+                  </div>
+                  <div className="pt-detail-price-box">
+                    <Skeleton width={116} height={30} />
+                    <div className="pt-detail-price-sub">
+                      <Skeleton width={74} height={18} borderRadius={4} />
+                      <Skeleton width={98} height={14} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-detail-meta-grid">
+                  {[112, 72, 86, 120].map((w, idx) => (
+                    <div key={idx}>
+                      <Skeleton width={52} height={11} style={{ marginBottom: 4 }} />
+                      <Skeleton width={w} height={15} />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-detail-actions">
+                  <Skeleton width={110} height={34} borderRadius={5} />
+                  <Skeleton width={98} height={34} borderRadius={5} />
+                  <Skeleton width={114} height={34} borderRadius={5} />
+                  <Skeleton width={148} height={34} borderRadius={5} />
+                </div>
+              </section>
+
+              <section className="pt-detail-card">
+                <div style={{ marginBottom: 12 }}>
+                  <Skeleton width={148} height={16} />
+                </div>
+                <div className="pt-history-panel" style={{ border: "none", padding: 0, background: "transparent" }}>
+                  <div className="pt-history-chart">
+                    <div className="pt-history-head">
+                      <Skeleton width={88} height={13} />
+                      <Skeleton width={136} height={13} />
+                    </div>
+                    <Skeleton height={110} borderRadius={6} />
+                  </div>
+                  <div className="pt-history-events">
+                    {[1, 2, 3, 4].map((n) => (
+                      <div key={n} className="pt-history-event">
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <Skeleton width={38} height={18} borderRadius={4} />
+                          <Skeleton width={58} height={14} />
+                          <Skeleton width={34} height={13} />
+                        </div>
+                        <Skeleton width={76} height={13} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              <section className="pt-detail-card">
+                <div className="pt-detail-sec-head">
+                  <Skeleton width={180} height={16} />
+                  <Skeleton width={56} height={13} />
+                </div>
+                <div className="pt-detail-peer-list">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="pt-detail-peer-row">
+                      <Skeleton width={64} height={15} />
+                      <Skeleton width={`${70 + (n % 3) * 8}%`} height={14} />
+                      <Skeleton width={58} height={18} borderRadius={4} />
+                      <Skeleton width={74} height={13} />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </SkeletonTheme>
         )}
 
         {(status === "missing" || status === "not_found") && (
