@@ -138,8 +138,7 @@ sources:
     base_url: https://98-xj.com
     tier: warm
     verifiable: true
-    relay: cf_worker
-    enabled: true
+    enabled: false # Beijing ECS DNS poisoned; CF relay 403 REGION_UNSUPPORTED
   - token: dujiao-aitonse
     name: aitonse 订阅铺
     platform: dujiao-next
@@ -611,8 +610,7 @@ sources:
     base_url: https://aisou.pro
     tier: warm
     verifiable: true
-    relay: cf_worker
-    enabled: true
+    enabled: false # Beijing ECS DNS poisoned; CF relay HTTP 403 WAF
   - token: acg-talkai
     name: ai-buy
     platform: acg-faka
@@ -834,8 +832,7 @@ sources:
     base_url: https://ai-melody.store
     tier: warm
     verifiable: true
-    relay: cf_worker
-    enabled: true
+    enabled: false # Beijing ECS DNS poisoned; CF relay HTTP 456 JS guard
   - token: acg-ai235
     name: AI批发店铺
     platform: acg-faka

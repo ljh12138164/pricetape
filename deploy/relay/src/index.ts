@@ -7,19 +7,16 @@ export interface Env {
 }
 
 const ALLOWED_HOSTS = new Set([
-  // 15 Beijing ECS DNS-poisoned public shops
-  "98-xj.com",
+  // 12 Beijing ECS DNS-poisoned public shops verified HTTP 200 via relay
   "mfhubs.com",
   "shop.whh985.com",
   "flyai.qzz.io",
   "card.dali2897.com",
   "jzai1688.com",
   "zhanghao66.com",
-  "aisou.pro",
   "www.aixiamo.com",
   "shaokai88.vip",
   "cool.cheggnow.com",
-  "ai-melody.store",
   "ki1.me",
   "gptplus.cv",
   "upclaude.com",
