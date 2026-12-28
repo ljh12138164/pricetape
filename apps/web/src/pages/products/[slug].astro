@@ -19,9 +19,36 @@ const [initialProducts, initialOffers] = await Promise.all([
   loadBuildOffers(product.slug),
 ]);
 
+const currentProduct = initialProducts.find((p) => p.slug === product.slug);
+const dateModified = currentProduct?.latest_observed_at || undefined;
+
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${siteOrigin}/#organization`,
+      name: "PriceTape",
+      url: `${siteOrigin}/`,
+      logo: `${siteOrigin}/favicon.svg`,
+      description:
+        "实时对比 200+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+      sameAs: [
+        "https://ljhboard.cn",
+        "https://cloud.ljhboard.cn",
+        "https://software.ljhboard.cn",
+        "https://github.com/ljh12138164/pricetape",
+      ],
+    },
+    {
+      "@type": "Person",
+      "@id": "https://ljhboard.cn/about#person",
+      name: "LJH",
+      url: "https://ljhboard.cn/about",
+      jobTitle: "Independent Software Engineer",
+      description: "PriceTape、CloudTape 与 SoftRack 的独立开发者与维护者。",
+      sameAs: ["https://ljhboard.cn/about", "https://github.com/ljh12138164"],
+    },
     {
       "@type": "CollectionPage",
       "@id": `${pageUrl}#webpage`,
@@ -30,6 +57,9 @@ const jsonLd = {
       description: product.description,
       inLanguage: "zh-CN",
       isPartOf: { "@id": `${siteOrigin}/#website` },
+      publisher: { "@id": `${siteOrigin}/#organization` },
+      author: { "@id": "https://ljhboard.cn/about#person" },
+      ...(dateModified ? { dateModified } : {}),
     },
     {
       "@type": "BreadcrumbList",
