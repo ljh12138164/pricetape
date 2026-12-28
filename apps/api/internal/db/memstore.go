@@ -3,6 +3,8 @@ package db
 import (
 	"context"
 	"fmt"
+	"math"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -21,6 +23,8 @@ type MemStore struct {
 	offers      map[int64]*memOffer
 	offerByKey  map[string]int64
 	history     map[int64][]memHistory
+	fx          *domain.FXInfo
+	submissions []domain.SubmissionRecord
 	nextOfferID int64
 	nextHistID  int64
 }
@@ -671,4 +675,89 @@ func cloneIntPtr(p *int) *int {
 	}
 	v := *p
 	return &v
+}
+
+func (m *MemStore) UpsertFXRate(_ context.Context, currency string, rateToUSD float64, source string) error {
+	if !strings.EqualFold(strings.TrimSpace(currency), "CNY") || rateToUSD <= 0 {
+		return fmt.Errorf("invalid FX rate")
+	}
+	now := time.Now().UTC()
+	m.mu.Lock()
+	m.fx = &domain.FXInfo{
+		USDCNY:    math.Round(rateToUSD*10000) / 10000,
+		Source:    strings.TrimSpace(source),
+		UpdatedAt: &now,
+	}
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *MemStore) GetFXInfo(_ context.Context) (domain.FXInfo, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.fx == nil || m.fx.USDCNY <= 0 {
+		return domain.FXInfo{USDCNY: domain.DefaultUSDCNYRate, Source: "fallback"}, nil
+	}
+	return *m.fx, nil
+}
+
+func (m *MemStore) CountEnabledShops(_ context.Context) (int, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	n := 0
+	for _, sh := range m.shops {
+		if sh.Enabled {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *MemStore) FindShopByMatch(_ context.Context, token, canonicalURL, standaloneHost string) (*domain.Shop, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	token = strings.ToLower(strings.TrimSpace(token))
+	canonicalURL = strings.ToLower(strings.TrimRight(strings.TrimSpace(canonicalURL), "/"))
+	standaloneHost = strings.ToLower(strings.TrimSpace(standaloneHost))
+
+	for _, sh := range m.shops {
+		if token != "" && strings.ToLower(sh.Token) == token {
+			cp := sh
+			return &cp, nil
+		}
+		if canonicalURL != "" && strings.ToLower(strings.TrimRight(sh.BaseURL, "/")) == canonicalURL {
+			cp := sh
+			return &cp, nil
+		}
+		if standaloneHost != "" {
+			if u, err := url.Parse(sh.BaseURL); err == nil && strings.EqualFold(u.Hostname(), standaloneHost) {
+				cp := sh
+				return &cp, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (m *MemStore) AdmitShop(_ context.Context, shop domain.Shop) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, exists := m.shops[shop.Token]; exists {
+		return nil
+	}
+	if shop.Tier == "" {
+		shop.Tier = domain.TierWarm
+	}
+	if shop.NextCollectAt.IsZero() {
+		shop.NextCollectAt = time.Now()
+	}
+	m.shops[shop.Token] = shop
+	return nil
+}
+
+func (m *MemStore) RecordSubmission(_ context.Context, rec domain.SubmissionRecord) error {
+	m.mu.Lock()
+	m.submissions = append(m.submissions, rec)
+	m.mu.Unlock()
+	return nil
 }

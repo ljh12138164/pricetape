@@ -48,6 +48,16 @@ func (s *stubBackend) ListRecentFeedEvents(context.Context, int) ([]domain.FeedE
 func (s *stubBackend) VerifyOffer(_ context.Context, id int64) (*domain.VerifyResult, error) {
 	return &domain.VerifyResult{Verified: true, Changed: s.verifyChanged, Message: "ok", Offer: domain.Offer{ID: id, Price: 99}}, nil
 }
+func (s *stubBackend) GetFXInfo(context.Context) (domain.FXInfo, error) {
+	now := time.Now().UTC()
+	return domain.FXInfo{USDCNY: 7.19, Source: "frankfurter.dev", UpdatedAt: &now}, nil
+}
+func (s *stubBackend) CountEnabledShops(context.Context) (int, error) {
+	return 354, nil
+}
+func (s *stubBackend) SubmitShop(_ context.Context, req domain.SubmissionRequest, _ string) (domain.SubmissionResult, error) {
+	return domain.SubmissionResult{Status: "admitted", Message: "ok", CanonicalURL: req.URL, MatchedOffers: 2}, nil
+}
 
 func TestAPIEndpointsAndRateLimit(t *testing.T) {
 	be := &stubBackend{}
@@ -105,14 +115,39 @@ func TestAPIEndpointsAndRateLimit(t *testing.T) {
 		t.Fatalf("unexpected llms.txt: code=%d", rec.Code)
 	}
 
-	// /api/v1/products JSON check
+	// /api/v1/products JSON check (includes live fx, total_shops, recent_events)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/products", nil))
 	var prodResp struct {
-		Products []domain.ProductSummary `json:"products"`
+		Products     []domain.ProductSummary `json:"products"`
+		FX           domain.FXInfo           `json:"fx"`
+		TotalShops   int                     `json:"total_shops"`
+		RecentEvents []domain.FeedEvent      `json:"recent_events"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &prodResp); err != nil || len(prodResp.Products) != 1 {
-		t.Fatalf("products JSON err=%v len=%d", err, len(prodResp.Products))
+	if err := json.Unmarshal(rec.Body.Bytes(), &prodResp); err != nil || len(prodResp.Products) != 1 || prodResp.FX.USDCNY != 7.19 || prodResp.TotalShops != 354 || len(prodResp.RecentEvents) != 1 {
+		t.Fatalf("products JSON err=%v resp=%+v", err, prodResp)
+	}
+
+	// POST /api/v1/submissions body cap + rate limit (5/hr)
+	bigBody := `{"url":"https://wzyp.cn/shop/` + strings.Repeat("a", 5000) + `"}`
+	rec = httptest.NewRecorder()
+	reqBig := httptest.NewRequest(http.MethodPost, "/api/v1/submissions", strings.NewReader(bigBody))
+	reqBig.Header.Set("X-Real-IP", "203.0.113.55")
+	h.ServeHTTP(rec, reqBig)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized submit status=%d, want 400", rec.Code)
+	}
+	for i := 1; i <= 5; i++ {
+		rec = httptest.NewRecorder()
+		reqSub := httptest.NewRequest(http.MethodPost, "/api/v1/submissions", strings.NewReader(`{"url":"https://wzyp.cn/shop/K1PKHQ1F"}`))
+		reqSub.Header.Set("X-Real-IP", "203.0.113.55")
+		h.ServeHTTP(rec, reqSub)
+		if i <= 4 && rec.Code != http.StatusOK {
+			t.Fatalf("submit #%d status=%d, want 200", i, rec.Code)
+		}
+		if i == 5 && rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("submit #5 status=%d, want 429", rec.Code)
+		}
 	}
 
 	// /api/v1/offers/{id} detail + 404 + 400

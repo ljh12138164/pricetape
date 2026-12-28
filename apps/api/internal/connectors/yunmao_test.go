@@ -253,3 +253,36 @@ func TestLiandong502HTMLDoesNotLockHostAndProgressiveCooldown(t *testing.T) {
 		t.Fatalf("expected limitStreak reset to 0 after success, got %d", ld.limitStreak)
 	}
 }
+
+func TestNormalizeShopAPIHostAndPayLdxpAlias(t *testing.T) {
+	for _, tc := range []struct {
+		in, wantHost, wantPlat string
+		wantOK                 bool
+	}{
+		{"pay.ldxp.cn", "wzyp.cn", "liandong", true},
+		{"ldxp.cn", "wzyp.cn", "liandong", true},
+		{"WWW.WZYP.CN", "wzyp.cn", "liandong", true},
+		{"catfk.com", "catfk.com", "yunmao", true},
+		{"example.com", "", "", false},
+	} {
+		h, p, ok := NormalizeShopAPIHost(tc.in)
+		if h != tc.wantHost || p != tc.wantPlat || ok != tc.wantOK {
+			t.Fatalf("NormalizeShopAPIHost(%q) = (%q,%q,%v), want (%q,%q,%v)", tc.in, h, p, ok, tc.wantHost, tc.wantPlat, tc.wantOK)
+		}
+	}
+
+	client := NewTestClient(&http.Client{Transport: yunmaoMock(func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() != "https://wzyp.cn/shopApi/Shop/goodsInfo" || r.Header.Get("Referer") != "https://wzyp.cn/item/9761zo" {
+			t.Fatalf("unexpected alias resolve request: %s referer=%s", r.URL, r.Header.Get("Referer"))
+		}
+		return &http.Response{
+			StatusCode: 200,
+			Body:       io.NopCloser(strings.NewReader(`{"code":1,"data":{"user":{"token":"K1PKHQ1F","nickname":"Yonnani"}}}`)),
+			Header:     http.Header{"Content-Type": {"application/json"}},
+		}, nil
+	})})
+	shopURL, shopName, err := ResolveShopByItem(context.Background(), client, "pay.ldxp.cn", "9761zo")
+	if err != nil || shopURL != "https://wzyp.cn/shop/K1PKHQ1F" || shopName != "Yonnani" {
+		t.Fatalf("ResolveShopByItem(pay.ldxp.cn) = (%q, %q, %v)", shopURL, shopName, err)
+	}
+}

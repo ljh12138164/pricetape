@@ -2354,3 +2354,331 @@ input:focus-visible,
     max-height: none;
   }
 }
+
+/* Left Rail Bottom: Live Feed + Community Submission CTA + Market Stats */
+.pt-rail-bottom {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pt-rail-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pt-rail-more {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.pt-rail-more:hover {
+  text-decoration: underline;
+}
+
+.pt-rail-event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pt-rail-event {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.pt-rail-event:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.pt-rail-event-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pt-rail-event-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.pt-rail-event-badge.drop {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.pt-rail-event-badge.restock {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.pt-rail-event-prod {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.pt-rail-event-price {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.pt-rail-event-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+.pt-rail-event-shop {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.pt-rail-feed-empty {
+  font-size: 11px;
+  color: var(--ink-muted);
+  padding: 4px 8px;
+}
+
+.pt-rail-submit-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.pt-rail-submit-btn:hover {
+  border-color: var(--teal-border);
+  box-shadow: var(--shadow-card);
+}
+
+.pt-rail-submit-icon {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+.pt-rail-submit-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pt-rail-submit-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.pt-rail-submit-sub {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+.pt-rail-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 6px 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.pt-rail-stats strong {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.pt-mobile-submit-btn {
+  display: none;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .pt-mobile-submit-btn {
+    display: inline-flex;
+  }
+}
+
+/* Community Shop Submission Dialog */
+.pt-submit-dialog {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.pt-submit-icon {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.pt-submit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pt-submit-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.pt-submit-req {
+  color: var(--teal);
+}
+
+.pt-submit-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pt-submit-pill {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pt-submit-pill:hover:not(:disabled) {
+  border-color: var(--teal-border);
+  color: var(--ink);
+}
+
+.pt-submit-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-on-dark);
+}
+
+.pt-submit-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 12.5px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.pt-submit-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--teal-soft);
+}
+
+.pt-submit-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.pt-submit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pt-submit-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-ctrl);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pt-submit-feedback.admitted {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-deep);
+}
+
+.pt-submit-feedback.duplicate {
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+}
+
+.pt-submit-feedback.pending_review,
+.pt-submit-feedback.rejected {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.pt-submit-feedback-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pt-submit-feedback-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pt-submit-feedback-meta {
+  font-size: 11px;
+  opacity: 0.85;
+  word-break: break-all;
+}
+
+@media (max-width: 560px) {
+  .pt-submit-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -42,6 +42,12 @@ type Repository interface {
 	ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice float64, newStock *int, newInStock bool) (*domain.Offer, bool, error)
 	GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error)
 	ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error)
+	UpsertFXRate(ctx context.Context, currency string, rateToUSD float64, source string) error
+	GetFXInfo(ctx context.Context) (domain.FXInfo, error)
+	CountEnabledShops(ctx context.Context) (int, error)
+	FindShopByMatch(ctx context.Context, token, canonicalURL, standaloneHost string) (*domain.Shop, error)
+	AdmitShop(ctx context.Context, shop domain.Shop) error
+	RecordSubmission(ctx context.Context, rec domain.SubmissionRecord) error
 }
 
 const (
@@ -932,4 +938,109 @@ func detectChangeEvent(oldPrice, newPrice float64, oldCurrency, newCurrency stri
 		}
 		return ""
 	}
+}
+
+func (s *Store) UpsertFXRate(ctx context.Context, currency string, rateToUSD float64, source string) error {
+	currency = strings.ToUpper(strings.TrimSpace(currency))
+	if currency == "" || rateToUSD <= 0 {
+		return fmt.Errorf("invalid FX rate")
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO fx_rates (currency, rate_to_usd, source, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (currency) DO UPDATE SET
+			rate_to_usd = EXCLUDED.rate_to_usd,
+			source = EXCLUDED.source,
+			updated_at = NOW()`,
+		currency, rateToUSD, strings.TrimSpace(source),
+	)
+	return err
+}
+
+func (s *Store) GetFXInfo(ctx context.Context) (domain.FXInfo, error) {
+	var rate float64
+	var source string
+	var updatedAt time.Time
+	err := s.pool.QueryRow(ctx, `
+		SELECT rate_to_usd::double precision, source, updated_at
+		FROM fx_rates
+		WHERE currency = 'CNY'`,
+	).Scan(&rate, &source, &updatedAt)
+	if err == pgx.ErrNoRows || rate <= 0 {
+		return domain.FXInfo{USDCNY: domain.DefaultUSDCNYRate, Source: "fallback"}, nil
+	}
+	if err != nil {
+		return domain.FXInfo{USDCNY: domain.DefaultUSDCNYRate, Source: "fallback"}, err
+	}
+	return domain.FXInfo{
+		USDCNY:    math.Round(rate*10000) / 10000,
+		Source:    source,
+		UpdatedAt: &updatedAt,
+	}, nil
+}
+
+func (s *Store) CountEnabledShops(ctx context.Context) (int, error) {
+	var n int
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM shops WHERE enabled = TRUE`).Scan(&n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+func (s *Store) FindShopByMatch(ctx context.Context, token, canonicalURL, standaloneHost string) (*domain.Shop, error) {
+	token = strings.TrimSpace(token)
+	canonicalURL = strings.TrimRight(strings.TrimSpace(canonicalURL), "/")
+	standaloneHost = strings.ToLower(strings.TrimSpace(standaloneHost))
+
+	var sh domain.Shop
+	err := s.pool.QueryRow(ctx, `
+		SELECT token, name, platform, base_url, tier, verifiable, enabled,
+		       consecutive_fails, next_collect_at, last_collected_at, last_changed_at, last_error
+		FROM shops
+		WHERE ($1 <> '' AND LOWER(token) = LOWER($1))
+		   OR ($2 <> '' AND LOWER(RTRIM(base_url, '/')) = LOWER($2))
+		   OR ($3 <> '' AND LOWER(base_url) ~ ('^https?://' || $3 || '(/|$)'))
+		LIMIT 1`,
+		token, canonicalURL, strings.ReplaceAll(standaloneHost, ".", `\.`),
+	).Scan(
+		&sh.Token, &sh.Name, &sh.Platform, &sh.BaseURL, &sh.Tier, &sh.Verifiable, &sh.Enabled,
+		&sh.ConsecutiveFails, &sh.NextCollectAt, &sh.LastCollectedAt, &sh.LastChangedAt, &sh.LastError,
+	)
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &sh, nil
+}
+
+func (s *Store) AdmitShop(ctx context.Context, shop domain.Shop) error {
+	tier := shop.Tier
+	if tier == "" {
+		tier = domain.TierWarm
+	}
+	nextAt := shop.NextCollectAt
+	if nextAt.IsZero() {
+		nextAt = time.Now()
+	}
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO shops (token, name, platform, base_url, tier, verifiable, enabled, next_collect_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (token) DO NOTHING`,
+		shop.Token, shop.Name, shop.Platform, shop.BaseURL, tier, shop.Verifiable, shop.Enabled, nextAt,
+	)
+	return err
+}
+
+func (s *Store) RecordSubmission(ctx context.Context, rec domain.SubmissionRecord) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO shop_submissions (
+			submitted_url, canonical_url, platform, shop_token, shop_name,
+			note, status, matched_offers, message, submitter_ip
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		rec.SubmittedURL, rec.CanonicalURL, rec.Platform, rec.ShopToken, rec.ShopName,
+		rec.Note, rec.Status, rec.MatchedOffers, rec.Message, rec.SubmitterIP,
+	)
+	return err
 }
