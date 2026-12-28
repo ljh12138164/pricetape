@@ -45,7 +45,9 @@ func ClassifyProduct(title, variant, category string) string {
 		title = bundledFlowCredits.ReplaceAllString(title, " ")
 	}
 	text := title + " " + variant
-	if containsAny(text, excludedKeywords...) {
+	// "已接码/已接马" denotes an already phone-verified account, not an SMS verification service.
+	excludeCheck := strings.NewReplacer("已接码", "", "已接马", "", "已接碼", "").Replace(text)
+	if containsAny(excludeCheck, excludedKeywords...) {
 		return ""
 	}
 	variantPlan := planPattern.FindString(variant)

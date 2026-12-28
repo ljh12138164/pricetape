@@ -117,3 +117,32 @@ func TestDiscoverMarkdownOnlyUsesPublicProductLinks(t *testing.T) {
 		t.Fatalf("unexpected Markdown candidates: %+v, %v", got, err)
 	}
 }
+
+func TestDiscoverSharedMultiShopHosts(t *testing.T) {
+	known := []config.SourceSeed{
+		{BaseURL: "https://wzyp.cn/shop/KNOWN1"},
+		{BaseURL: "https://catfk.com/shop/lufei"},
+	}
+	seeds := strings.Join([]string{
+		"# comment",
+		"https://wzyp.cn/shop/KNOWN1",
+		"https://wzyp.cn/shop/K1PKHQ1F",
+		"https://wzyp.cn/shop/k1pkhq1f",
+		"https://wzyp.cn/shop/WPXSCE1B",
+		"https://catfk.com/shop/lufei",
+		"https://catfk.com/shop/newshop",
+	}, "\n")
+	got := discoverFromSeedLines(context.Background(), nil, seeds, known)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 unique shared-host shops, got %+v", got)
+	}
+	if got[0].Platform != "liandong" || got[0].Token != "liandong-k1pkhq1f" || got[0].BaseURL != "https://wzyp.cn/shop/K1PKHQ1F" {
+		t.Fatalf("unexpected first shop: %+v", got[0])
+	}
+	if got[1].Platform != "liandong" || got[1].Token != "liandong-wpxsce1b" {
+		t.Fatalf("unexpected second shop: %+v", got[1])
+	}
+	if got[2].Platform != "yunmao" || got[2].Token != "yunmao-newshop" || got[2].BaseURL != "https://catfk.com/shop/newshop" {
+		t.Fatalf("unexpected third shop: %+v", got[2])
+	}
+}

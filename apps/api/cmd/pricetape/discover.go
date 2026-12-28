@@ -40,8 +40,21 @@ func (state retryState) record(key string, err error) {
 }
 
 func runDiscovery(ctx context.Context, known []config.SourceSeed, args []string, out, log io.Writer) error {
-	if len(args) > 1 || (len(args) == 1 && args[0] != "--check") {
-		return errors.New("usage: pricetape discover [--check]")
+	var check bool
+	var seedFile string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--check":
+			check = true
+		case "--seed-file":
+			if i+1 >= len(args) {
+				return errors.New("usage: pricetape discover [--check] [--seed-file <path>]")
+			}
+			i++
+			seedFile = args[i]
+		default:
+			return errors.New("usage: pricetape discover [--check] [--seed-file <path>]")
+		}
 	}
 	dir, err := os.UserCacheDir()
 	if err != nil {
@@ -62,6 +75,16 @@ func runDiscovery(ctx context.Context, known []config.SourceSeed, args []string,
 	client := connectors.NewSafeClient(15 * time.Second)
 	var drafts []config.SourceSeed
 	var loaded bool
+	if seedFile != "" {
+		raw, err := os.ReadFile(seedFile)
+		if err != nil {
+			return err
+		}
+		found := discoverFromSeedLines(ctx, client, string(raw), known)
+		loaded = true
+		known = append(known, found...)
+		drafts = append(drafts, found...)
+	}
 	for _, endpoint := range directories {
 		if next := state[endpoint].Next; time.Now().Before(next) {
 			fmt.Fprintf(log, "%s cooldown_until=%s\n", endpoint, next.Format(time.RFC3339))
@@ -80,7 +103,7 @@ func runDiscovery(ctx context.Context, known []config.SourceSeed, args []string,
 		known = append(known, found...)
 		drafts = append(drafts, found...)
 	}
-	if len(args) == 1 {
+	if check {
 		reg := connectors.NewRegistry(connectors.NewDirectClient(15 * time.Second))
 		drafts = checkSources(ctx, reg, drafts, state, log)
 	}
@@ -117,7 +140,7 @@ func checkSources(ctx context.Context, reg *connectors.Registry, drafts []config
 			continue
 		}
 		shopCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
-		_, items, err := conn.FetchShop(shopCtx, src.BaseURL)
+		shopName, items, err := conn.FetchShop(shopCtx, src.BaseURL)
 		cancel()
 		if ctx.Err() != nil {
 			break
@@ -138,6 +161,9 @@ func checkSources(ctx context.Context, reg *connectors.Registry, drafts []config
 			fmt.Fprintf(log, "%s failed reason=%s next=%s\n", src.Name, reason, state[src.Name].Next.Format(time.RFC3339))
 			continue
 		}
+		if shopName != "" {
+			src.Name = shopName
+		}
 		offers, stats := scheduler.MatchOffers(items)
 		fmt.Fprintf(log, "%s raw=%d matched=%d in_stock=%d match_pct=%.2f\n", src.Name, len(items), len(offers), stats.InStock, stats.MatchPct)
 		if len(offers) > 0 {
@@ -147,44 +173,145 @@ func checkSources(ctx context.Context, reg *connectors.Registry, drafts []config
 	return checked
 }
 
-var itemPath = regexp.MustCompile(`^/item/[0-9]+$`)
-var productPath = regexp.MustCompile(`^/products/[^/]+$`)
+var (
+	itemPath       = regexp.MustCompile(`^/item/[0-9]+$`)
+	productPath    = regexp.MustCompile(`^/products/[^/]+$`)
+	sharedShopPath = regexp.MustCompile(`^/shop/([a-zA-Z0-9_-]{1,60})$`)
+	sharedItemPath = regexp.MustCompile(`^/item/([a-zA-Z0-9_-]{1,64})$`)
+)
+
+func sharedPlatformForHost(host string) (string, bool) {
+	switch host {
+	case "wzyp.cn":
+		return "liandong", true
+	case "catfk.com":
+		return "yunmao", true
+	default:
+		return "", false
+	}
+}
+
+type discoveryCollector struct {
+	ctx       context.Context
+	client    *connectors.SafeClient
+	seenHost  map[string]bool
+	seenShop  map[string]bool
+	seenItems map[string]bool
+	drafts    []config.SourceSeed
+}
+
+func newDiscoveryCollector(ctx context.Context, client *connectors.SafeClient, known []config.SourceSeed) *discoveryCollector {
+	c := &discoveryCollector{
+		ctx:       ctx,
+		client:    client,
+		seenHost:  make(map[string]bool),
+		seenShop:  make(map[string]bool),
+		seenItems: make(map[string]bool),
+	}
+	for _, src := range known {
+		u, err := url.Parse(strings.TrimSpace(src.BaseURL))
+		if err != nil {
+			continue
+		}
+		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+		if _, shared := sharedPlatformForHost(host); shared {
+			if m := sharedShopPath.FindStringSubmatch(strings.TrimSuffix(u.Path, "/")); m != nil {
+				c.seenShop[host+"/"+strings.ToLower(m[1])] = true
+			}
+		} else {
+			c.seenHost[host] = true
+		}
+	}
+	return c
+}
+
+func (c *discoveryCollector) addSharedShop(host, platform, slug, name string) {
+	key := host + "/" + strings.ToLower(slug)
+	if c.seenShop[key] {
+		return
+	}
+	c.seenShop[key] = true
+	if name == "" {
+		name = slug
+	}
+	c.drafts = append(c.drafts, config.SourceSeed{
+		Token:    platform + "-" + strings.ToLower(slug),
+		Name:     name,
+		Platform: platform,
+		BaseURL:  "https://" + host + "/shop/" + slug,
+		Tier:     "warm",
+	})
+}
+
+func (c *discoveryCollector) addLink(link string) {
+	u, err := connectors.ValidatePublicURL(link)
+	if err != nil {
+		return
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if !strings.Contains(host, ".") {
+		return
+	}
+	cleanPath := strings.TrimSuffix(u.Path, "/")
+	if platform, shared := sharedPlatformForHost(host); shared {
+		if m := sharedShopPath.FindStringSubmatch(cleanPath); m != nil {
+			c.addSharedShop(host, platform, m[1], "")
+			return
+		}
+		if m := sharedItemPath.FindStringSubmatch(cleanPath); m != nil {
+			itemKey := host + "/" + m[1]
+			if c.seenItems[itemKey] || c.client == nil {
+				return
+			}
+			c.seenItems[itemKey] = true
+			resolveCtx, cancel := context.WithTimeout(c.ctx, 8*time.Second)
+			shopURL, shopName, err := connectors.ResolveShopByItem(resolveCtx, c.client, host, m[1])
+			cancel()
+			if err != nil {
+				return
+			}
+			if su, err := url.Parse(shopURL); err == nil {
+				if sm := sharedShopPath.FindStringSubmatch(strings.TrimSuffix(su.Path, "/")); sm != nil {
+					c.addSharedShop(host, platform, sm[1], shopName)
+				}
+			}
+		}
+		return
+	}
+	if c.seenHost[host] {
+		return
+	}
+	var platform string
+	switch {
+	case itemPath.MatchString(cleanPath):
+		platform = "acg-faka"
+	case productPath.MatchString(cleanPath):
+		platform = "dujiao-next"
+	default:
+		return
+	}
+	c.seenHost[host] = true
+	c.drafts = append(c.drafts, config.SourceSeed{
+		Token: platform + "-" + host, Name: host, Platform: platform,
+		BaseURL: "https://" + host, Tier: "warm",
+	})
+}
+
+func discoverFromSeedLines(ctx context.Context, client *connectors.SafeClient, body string, known []config.SourceSeed) []config.SourceSeed {
+	col := newDiscoveryCollector(ctx, client, known)
+	for line := range strings.SplitSeq(body, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		col.addLink(line)
+	}
+	return col.drafts
+}
 
 // The public Markdown directory is used only for links. Prices and stock come from the original store.
 func discoverSources(ctx context.Context, client *connectors.SafeClient, endpoint string, known []config.SourceSeed) ([]config.SourceSeed, error) {
-	seen := make(map[string]bool)
-	for _, src := range known {
-		if u, err := url.Parse(src.BaseURL); err == nil {
-			seen[strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))] = true
-		}
-	}
-
-	var drafts []config.SourceSeed
-	add := func(link string) {
-		u, err := connectors.ValidatePublicURL(link)
-		if err != nil {
-			return
-		}
-		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-		if seen[host] || !strings.Contains(host, ".") {
-			return
-		}
-		var platform string
-		switch {
-		case itemPath.MatchString(u.Path):
-			platform = "acg-faka"
-		case productPath.MatchString(u.Path):
-			platform = "dujiao-next"
-		default:
-			return
-		}
-		seen[host] = true
-		drafts = append(drafts, config.SourceSeed{
-			Token: platform + "-" + host, Name: host, Platform: platform,
-			BaseURL: "https://" + host, Tier: "warm",
-		})
-	}
-
+	col := newDiscoveryCollector(ctx, client, known)
 	body, err := client.GetMarkdown(ctx, endpoint)
 	if err != nil {
 		return nil, err
@@ -197,9 +324,9 @@ func discoverSources(ctx context.Context, client *connectors.SafeClient, endpoin
 		_, tail, ok := strings.Cut(cols, "[商品原页](<")
 		if ok && domain.ClassifyProduct(title, "", "") != "" {
 			if link, _, ok := strings.Cut(tail, ">)"); ok {
-				add(link)
+				col.addLink(link)
 			}
 		}
 	}
-	return drafts, nil
+	return col.drafts, nil
 }

@@ -70,6 +70,7 @@ func NewRegistry(client *SafeClient, sources ...config.SourceSeed) *Registry {
 		NewDujiaoNext(client),
 		NewACGFaka(client),
 		NewYunmao(client),
+		NewLiandong(client),
 		NewPlatform16688(client),
 		NewMerchantJSON(client),
 		schema,
@@ -357,6 +358,10 @@ func (c *SafeClient) getText(ctx context.Context, rawURL, accept string) (string
 }
 
 func (c *SafeClient) PostJSON(ctx context.Context, rawURL string, payload any, dst any) error {
+	return c.PostJSONWithHeaders(ctx, rawURL, payload, nil, dst)
+}
+
+func (c *SafeClient) PostJSONWithHeaders(ctx context.Context, rawURL string, payload any, headers map[string]string, dst any) error {
 	if _, err := c.ValidateURL(rawURL); err != nil {
 		return err
 	}
@@ -371,6 +376,11 @@ func (c *SafeClient) PostJSON(ctx context.Context, rawURL string, payload any, d
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		if strings.TrimSpace(v) != "" {
+			req.Header.Set(k, v)
+		}
+	}
 	return c.doJSON(req, dst)
 }
 

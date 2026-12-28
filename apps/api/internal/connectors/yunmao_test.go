@@ -135,3 +135,66 @@ func TestYunmaoNoInventedStockOrVariantPrice(t *testing.T) {
 		t.Fatalf("unverified stock or price %v %#v", err, out)
 	}
 }
+
+func TestLiandongWzypTeamAndAlreadyVerified(t *testing.T) {
+	shopURL := "https://wzyp.cn/shop/K1PKHQ1F"
+	client := NewTestClient(&http.Client{Transport: yunmaoMock(func(r *http.Request) (*http.Response, error) {
+		if r.URL.String() != "https://wzyp.cn/shopApi/Shop/goodsList" || r.Header.Get("Referer") != shopURL {
+			t.Fatalf("unexpected liandong request: %s referer=%s", r.URL, r.Header.Get("Referer"))
+		}
+		body := yunmaoPage(3,
+			`{"goods_key":"9761zo","link":"https://wzyp.cn/item/9761zo","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"质保，已接马成品可用6.3｜OpenAI Team 单人独享号（账密+2FA）","category":{"name":"G Team成品账号"},"price":15.9,"goods_type":"card","extend":{"limit_count":1,"stock_count":12,"show_stock_type":0}}`,
+			`{"goods_key":"z1fz5z","link":"https://wzyp.cn/item/z1fz5z","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"【1228新号】已接马-- 精品PLUS","category":{"name":"GPT"},"price":40.8,"goods_type":"card","extend":{"limit_count":1,"stock_count":1,"show_stock_type":0}}`,
+			`{"goods_key":"c9r1dt","link":"https://wzyp.cn/item/c9r1dt","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"美+1长效接马codex绑定注册通用PLUS接马","category":{"name":"接码"},"price":5,"goods_type":"card","extend":{"limit_count":1,"stock_count":80,"show_stock_type":0}}`,
+		)
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+	})})
+	ld := NewLiandong(client)
+	ld.interval = 0
+	name, out, err := ld.FetchShop(context.Background(), shopURL)
+	if err != nil || name != "Yonnani" || len(out) != 2 {
+		t.Fatalf("liandong fetch got name=%q len=%d err=%v out=%+v", name, len(out), err, out)
+	}
+	if out[0].SourceKey != "liandong:9761zo" || out[1].SourceKey != "liandong:z1fz5z" {
+		t.Fatalf("unexpected keys: %+v", out)
+	}
+	if _, _, err := ld.FetchShop(context.Background(), yunmaoShop); !errors.Is(err, ErrNonPublicURL) {
+		t.Fatalf("liandong should reject catfk.com: %v", err)
+	}
+}
+
+func TestLiandongLargeShopKeywordsMode(t *testing.T) {
+	shopURL := "https://wzyp.cn/shop/BIGSHOP1"
+	var fullFirst []string
+	for i := range 100 {
+		fullFirst = append(fullFirst, fmt.Sprintf(`{"goods_key":"g%d","link":"https://wzyp.cn/item/g%d","user":{"link":"%s","nickname":"BigShop"},"name":"随机邮箱号 %d","category":{"name":"邮箱"},"price":3,"goods_type":"card","extend":{"limit_count":1,"stock_count":5,"show_stock_type":0}}`, i, i, shopURL, i))
+	}
+	seenKW := map[string]int{}
+	client := NewTestClient(&http.Client{Transport: yunmaoMock(func(r *http.Request) (*http.Response, error) {
+		var req struct {
+			Keywords string `json:"keywords"`
+			Current  int    `json:"current"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		if req.Keywords == "" {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(yunmaoPage(2849, fullFirst...))), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+		}
+		seenKW[req.Keywords]++
+		if req.Keywords == "Claude" || req.Keywords == "Pro" {
+			body := yunmaoPage(1, fmt.Sprintf(`{"goods_key":"cl1","link":"https://wzyp.cn/item/cl1","user":{"link":"%s","nickname":"BigShop"},"name":"Claude Pro 月卡独享","category":{"name":"Claude"},"price":138,"goods_type":"card","extend":{"limit_count":1,"stock_count":4,"show_stock_type":0}}`, shopURL))
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":1,"data":{"total":0,"list":[]}}`)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+	})})
+	ld := NewLiandong(client)
+	ld.interval = 0
+	name, out, err := ld.FetchShop(context.Background(), shopURL)
+	if err != nil || name != "BigShop" || len(out) != 1 || out[0].SourceKey != "liandong:cl1" {
+		t.Fatalf("large shop keywords mode failed: name=%q out=%+v err=%v", name, out, err)
+	}
+	if len(seenKW) != len(yunmaoSearchKeywords) {
+		t.Fatalf("expected %d keywords queried, got %d", len(yunmaoSearchKeywords), len(seenKW))
+	}
+}
