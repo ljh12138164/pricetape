@@ -298,6 +298,24 @@ func TestSafeClientRelayAllowlistAndWAFProtection(t *testing.T) {
 	}
 }
 
+func TestCleanShopName(t *testing.T) {
+	cases := map[string]string{
+		"":                    "",
+		"   \t\n":             "",
+		"\u2800\u2800":        "",
+		"\u200b\u200c\ufeff":  "",
+		"lu-box.me":           "lu-box.me",
+		"\u280091AIVIP\u200b": "91AIVIP",
+		"月饼科技社":               "月饼科技社",
+		"---":                 "",
+	}
+	for in, want := range cases {
+		if got := cleanShopName(in); got != want {
+			t.Fatalf("cleanShopName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestPlatform16688FetchAndVerify(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

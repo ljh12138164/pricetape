@@ -184,7 +184,7 @@ func walkSchemaNode(node any, origin, pageURL string, shopName *string, items *[
 		switch typ {
 		case "organization", "website", "store":
 			if *shopName == "" {
-				if n := strVal(v["name"]); n != "" {
+				if n := cleanShopName(strVal(v["name"])); n != "" {
 					*shopName = n
 				}
 			}

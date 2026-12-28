@@ -103,9 +103,9 @@ func (d *DujiaoNext) FetchShop(ctx context.Context, baseURL string) (string, []R
 			return shopName, nil, fmt.Errorf("dujiao-next config: %w", err)
 		}
 	} else if cfgResp.StatusCode == 0 {
-		if n := strings.TrimSpace(cfgResp.Data.Brand.SiteName); n != "" {
+		if n := cleanShopName(cfgResp.Data.Brand.SiteName); n != "" {
 			shopName = n
-		} else if n := strings.TrimSpace(cfgResp.Data.SiteName); n != "" {
+		} else if n := cleanShopName(cfgResp.Data.SiteName); n != "" {
 			shopName = n
 		}
 		if cfgResp.Data.Currency != "" {

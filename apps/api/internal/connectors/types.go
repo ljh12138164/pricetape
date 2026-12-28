@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"pricetape/internal/config"
 )
@@ -77,6 +78,22 @@ func NewRegistry(client *SafeClient, sources ...config.SourceSeed) *Registry {
 		reg.byPlatform[c.Platform()] = c
 	}
 	return reg
+}
+
+// cleanShopName strips invisible filler/control runes and rejects names without letters or digits.
+func cleanShopName(raw string) string {
+	cleaned := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r == '\u2800' || unicode.Is(unicode.Cf, r) || unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, raw))
+	for _, r := range cleaned {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return cleaned
+		}
+	}
+	return ""
 }
 
 func (r *Registry) Get(platform string) (Connector, bool) {

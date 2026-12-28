@@ -54,7 +54,7 @@ func (m *MerchantJSON) FetchShop(ctx context.Context, feedURL string) (string, [
 
 	var env merchantFeedEnvelope
 	if err := json.Unmarshal(raw, &env); err == nil && env.Items != nil {
-		if n := strings.TrimSpace(env.Shop.Name); n != "" {
+		if n := cleanShopName(env.Shop.Name); n != "" {
 			shopName = n
 		}
 		feedItems = env.Items
