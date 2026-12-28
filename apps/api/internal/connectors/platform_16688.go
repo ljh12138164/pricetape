@@ -82,7 +82,7 @@ func (p *Platform16688) FetchShop(ctx context.Context, baseURL string) (string, 
 	if canonicalShop == "" {
 		canonicalShop = shopCode
 	}
-	shopName := strings.TrimSpace(shopResp.Data.Name)
+	shopName := cleanShopName(shopResp.Data.Name)
 	if shopName == "" {
 		shopName = canonicalShop
 	}

@@ -87,7 +87,11 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
   const shops = useMemo(() => {
     const names = new Map<string, string>();
     for (const o of offers) {
-      if (f.platform === "all" || o.platform === f.platform) names.set(o.shop_token, o.shop_name);
+      if (f.platform === "all" || o.platform === f.platform) {
+        const cleaned = o.shop_name.replace(/[\u2800\p{Cf}\p{Cc}]/gu, "").trim();
+        const fallback = o.shop_token.replace(/^(dujiao-next|acg-faka|schema-org|woocommerce|yunmao|16688|merchant-json)-/, "");
+        names.set(o.shop_token, /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : fallback);
+      }
     }
     const options = [...names].map(([value, label]) => ({ value, label }));
     options.sort((a, b) => a.label.localeCompare(b.label, "zh-CN"));
