@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import {
   ChevronDown,
   ChevronRight,
@@ -585,23 +586,36 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                       <th className="right">操作</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                      <tr key={n} className="pt-row">
-                        <td className="pt-rank-cell"><span className="pt-skel-bar" style={{ width: 18 }} /></td>
-                        <td className="pt-price-cell"><span className="pt-skel-bar" style={{ width: 64 }} /></td>
-                        <td className="pt-delta-cell"><span className="pt-skel-bar" style={{ width: 42 }} /></td>
-                        <td>
-                          <span className="pt-skel-bar" style={{ width: "68%", marginBottom: 4 }} />
-                          <br />
-                          <span className="pt-skel-bar" style={{ width: "36%", height: 10 }} />
-                        </td>
-                        <td className="pt-shop-cell"><span className="pt-skel-bar" style={{ width: 120 }} /></td>
-                        <td className="pt-stock-cell"><span className="pt-skel-bar" style={{ width: 52 }} /></td>
-                        <td className="pt-actions-cell"><span className="pt-skel-bar" style={{ width: 188 }} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
+                  <SkeletonTheme baseColor="var(--skel-base)" highlightColor="var(--skel-highlight)" duration={1.4}>
+                    <tbody>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                        <tr key={n} className="pt-row" aria-hidden="true">
+                          <td className="pt-rank-cell"><Skeleton width={20} height={20} borderRadius={4} /></td>
+                          <td className="pt-price-cell"><Skeleton width={64} height={18} /></td>
+                          <td className="pt-delta-cell"><Skeleton width={46} height={20} borderRadius={4} /></td>
+                          <td>
+                            <Skeleton width={`${58 + (n % 3) * 10}%`} height={14} style={{ marginBottom: 5 }} />
+                            <div className="pt-tags">
+                              <Skeleton width={56} height={18} borderRadius={4} />
+                              <Skeleton width={48} height={18} borderRadius={4} />
+                            </div>
+                          </td>
+                          <td className="pt-shop-cell">
+                            <Skeleton width={88} height={14} style={{ marginBottom: 3 }} />
+                            <Skeleton width={76} height={11} />
+                          </td>
+                          <td className="pt-stock-cell"><Skeleton width={48} height={20} borderRadius={4} /></td>
+                          <td className="pt-actions-cell">
+                            <div className="pt-btn-row">
+                              <Skeleton width={72} height={28} borderRadius={5} />
+                              <Skeleton width={66} height={28} borderRadius={5} />
+                              <Skeleton width={60} height={28} borderRadius={5} />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </SkeletonTheme>
                 </table>
               ) : errorMsg ? (
                 <div className="pt-state-box">
@@ -945,16 +959,29 @@ function InlineHistoryPanel({
 }) {
   if (!state || state.loading) {
     return (
-      <div className="pt-history-panel">
-        <div className="pt-history-chart">
-          <span className="pt-skel-bar" style={{ width: "60%", marginBottom: 8 }} />
-          <br />
-          <span className="pt-skel-bar" style={{ width: "100%", height: 52 }} />
+      <SkeletonTheme baseColor="var(--skel-base)" highlightColor="var(--skel-highlight)" duration={1.4}>
+        <div className="pt-history-panel" aria-busy="true" aria-label="正在加载近 30 天价格记录">
+          <div className="pt-history-chart">
+            <div className="pt-history-head">
+              <Skeleton width={120} height={13} />
+              <Skeleton width={116} height={13} />
+            </div>
+            <Skeleton height={72} borderRadius={6} />
+          </div>
+          <div className="pt-history-events">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="pt-history-event">
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <Skeleton width={38} height={18} borderRadius={4} />
+                  <Skeleton width={56} height={14} />
+                  <Skeleton width={34} height={12} />
+                </div>
+                <Skeleton width={76} height={12} />
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="pt-history-events" style={{ padding: 10 }}>
-          <span className="pt-skel-bar" style={{ width: "80%" }} />
-        </div>
-      </div>
+      </SkeletonTheme>
     );
   }
 
