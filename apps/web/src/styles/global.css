@@ -2255,19 +2255,65 @@ input:focus-visible,
 }
 
 .pt-guide-section {
-  margin-top: 18px;
-  padding: 16px 18px;
+  flex-shrink: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.pt-guide-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  user-select: none;
+}
+
+.pt-guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pt-guide-summary:hover {
+  color: var(--ink);
+  background: var(--surface-subtle);
+}
+
+.pt-guide-summary-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.pt-guide-chev {
+  transition: transform 140ms ease;
+}
+
+.pt-guide-section[open] .pt-guide-chev {
+  transform: rotate(180deg);
+}
+
+.pt-guide-grid {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-subtle);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
+  max-height: 220px;
+  overflow-y: auto;
 }
 
 .pt-guide-card h2 {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.4;
@@ -2278,14 +2324,14 @@ input:focus-visible,
   margin: 0;
   font-size: 12px;
   color: var(--ink-secondary);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 .pt-guide-card ul {
   margin: 0;
   padding-left: 16px;
   display: grid;
-  gap: 4px;
+  gap: 3px;
 }
 
 .pt-guide-card a {
@@ -2296,7 +2342,7 @@ input:focus-visible,
 
 .pt-guide-meta {
   grid-column: 1 / -1;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-wrap: wrap;
@@ -2312,9 +2358,8 @@ input:focus-visible,
 }
 
 @media (max-width: 960px) {
-  .pt-guide-section {
+  .pt-guide-grid {
     grid-template-columns: 1fr;
-    gap: 14px;
-    padding: 14px;
+    max-height: none;
   }
 }
