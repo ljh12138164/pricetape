@@ -27,6 +27,7 @@ type SourceSeed struct {
 	Platform     string   `yaml:"platform"`
 	BaseURL      string   `yaml:"base_url"`
 	ProductPaths []string `yaml:"product_paths,omitempty"`
+	Relay        string   `yaml:"relay,omitempty"`
 	Tier         string   `yaml:"tier"`
 	Verifiable   bool     `yaml:"verifiable"`
 	Enabled      bool     `yaml:"enabled"`
@@ -48,9 +49,11 @@ type Config struct {
 	WarmInterval         time.Duration
 	ColdInterval         time.Duration
 	VerifyCooldown       time.Duration
-	VerifyTimeout        time.Duration
+	VerifyTimeout         time.Duration
 	VerifyRateLimitPerMin int
-	Catalog              CatalogFile
+	CFRelayURL            string
+	CFRelaySecret         string
+	Catalog               CatalogFile
 }
 
 func Load() (*Config, error) {
@@ -67,6 +70,8 @@ func Load() (*Config, error) {
 		VerifyCooldown:        time.Duration(envInt("VERIFY_COOLDOWN_SECONDS", 60)) * time.Second,
 		VerifyTimeout:         time.Duration(envInt("VERIFY_TIMEOUT_MS", 2500)) * time.Millisecond,
 		VerifyRateLimitPerMin: envInt("VERIFY_RATE_LIMIT_PER_MIN", 20),
+		CFRelayURL:            strings.TrimSpace(os.Getenv("CF_RELAY_URL")),
+		CFRelaySecret:         strings.TrimSpace(os.Getenv("CF_RELAY_SECRET")),
 	}
 
 	raw, err := os.ReadFile(cfg.SourcesConfigPath)

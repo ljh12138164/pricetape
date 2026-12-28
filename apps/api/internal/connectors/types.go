@@ -89,6 +89,51 @@ func (r *Registry) Get(platform string) (Connector, bool) {
 type SafeClient struct {
 	httpClient   *http.Client
 	allowAnyHost bool // test-only override for httptest loopback servers
+	relayURL     string
+	relaySecret  string
+	relayHosts   map[string]bool
+}
+
+// ConfigureRelay enables an allowlisted overseas HTTP relay strictly for enabled sources
+// that declare relay: cf_worker. Target URLs still undergo full SSRF validation and WAF checks.
+func (c *SafeClient) ConfigureRelay(relayURL, relaySecret string, sources []config.SourceSeed) {
+	relayURL = strings.TrimSpace(relayURL)
+	if relayURL == "" {
+		return
+	}
+	if _, err := c.ValidateURL(relayURL); err != nil {
+		return
+	}
+	hosts := make(map[string]bool)
+	for _, src := range sources {
+		if !src.Enabled || !strings.EqualFold(strings.TrimSpace(src.Relay), "cf_worker") {
+			continue
+		}
+		if u, err := url.Parse(strings.TrimSpace(src.BaseURL)); err == nil && u.Hostname() != "" {
+			hosts[strings.ToLower(u.Hostname())] = true
+		}
+	}
+	if len(hosts) == 0 {
+		return
+	}
+	c.relayURL = relayURL
+	c.relaySecret = strings.TrimSpace(relaySecret)
+	c.relayHosts = hosts
+}
+
+func (c *SafeClient) prepareURL(rawURL string) (targetURL string, viaRelay bool, err error) {
+	u, err := c.ValidateURL(rawURL)
+	if err != nil {
+		return "", false, err
+	}
+	if c.relayURL != "" && c.relayHosts[strings.ToLower(u.Hostname())] {
+		sep := "?"
+		if strings.Contains(c.relayURL, "?") {
+			sep = "&"
+		}
+		return c.relayURL + sep + "target=" + url.QueryEscape(rawURL), true, nil
+	}
+	return rawURL, false, nil
 }
 
 func NewSafeClient(timeout time.Duration) *SafeClient {
@@ -103,13 +148,13 @@ func NewDirectClient(timeout time.Duration) *SafeClient {
 }
 
 func newSafeClient(timeout time.Duration, useEnvProxy bool) *SafeClient {
-	dialer := &net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	tr := &http.Transport{
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          16,
 		MaxIdleConnsPerHost:   4,
 		IdleConnTimeout:       60 * time.Second,
-		TLSHandshakeTimeout:   8 * time.Second,
+		TLSHandshakeTimeout:   12 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
 		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -223,15 +268,19 @@ func abortAfterMetadataError(ctx context.Context, err error) bool {
 }
 
 func (c *SafeClient) GetJSON(ctx context.Context, rawURL string, dst any) error {
-	if _, err := c.ValidateURL(rawURL); err != nil {
+	targetURL, viaRelay, err := c.prepareURL(rawURL)
+	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", "application/json")
+	if viaRelay && c.relaySecret != "" {
+		req.Header.Set("X-Relay-Secret", c.relaySecret)
+	}
 	return c.doJSON(req, dst)
 }
 
@@ -244,15 +293,19 @@ func (c *SafeClient) GetMarkdown(ctx context.Context, rawURL string) (string, er
 }
 
 func (c *SafeClient) getText(ctx context.Context, rawURL, accept string) (string, error) {
-	if _, err := c.ValidateURL(rawURL); err != nil {
+	targetURL, viaRelay, err := c.prepareURL(rawURL)
+	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("User-Agent", DefaultUserAgent)
 	req.Header.Set("Accept", accept)
+	if viaRelay && c.relaySecret != "" {
+		req.Header.Set("X-Relay-Secret", c.relaySecret)
+	}
 
 	resp, err := c.do(req)
 	if err != nil {

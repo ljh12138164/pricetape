@@ -135,6 +135,8 @@ func TestClassifyProduct(t *testing.T) {
 		{"手搓Gemini SheerID验证 日区 看商品详情提认证链", "", "", ""},
 		{"X 订阅 Super｜Cursor + Grok 15 倍额度", "", "", ""},
 		{"Visa卡-仅用于Gemini绑卡", "", "Gemini", ""},
+		{"Claude | 代注册", "", "Claude", ""},
+		{"ChatGPT 代注册 | 用你邮箱注册", "", "GPT", ""},
 	}
 	for _, tc := range cases {
 		got := ClassifyProduct(tc.title, tc.variant, tc.cat)

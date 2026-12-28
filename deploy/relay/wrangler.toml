@@ -1,0 +1,11 @@
+name = "pricetape-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [
+  { pattern = "price-relay.ljhboard.cn", custom_domain = true }
+]
+
+# Set secret before deploy:
+# npx wrangler secret put RELAY_SECRET

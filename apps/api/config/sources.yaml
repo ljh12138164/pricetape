@@ -138,7 +138,7 @@ sources:
     base_url: https://98-xj.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    enabled: false # Beijing ECS DNS poisoned; CF relay 403 REGION_UNSUPPORTED
   - token: dujiao-aitonse
     name: aitonse 订阅铺
     platform: dujiao-next
@@ -215,7 +215,8 @@ sources:
     base_url: https://mfhubs.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-aicc98
     name: AICC数卡商城
     platform: dujiao-next
@@ -243,7 +244,8 @@ sources:
     base_url: https://shop.whh985.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-9981store
     name: 9981store
     platform: dujiao-next
@@ -313,7 +315,8 @@ sources:
     base_url: https://flyai.qzz.io
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-ggb
     name: GGB充值
     platform: dujiao-next
@@ -327,6 +330,7 @@ sources:
     base_url: https://gssyxzz.top
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: dujiao-xckj
     name: 星辰小铺
@@ -426,7 +430,8 @@ sources:
     base_url: https://card.dali2897.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-aikeys
     name: aikeys.fun
     platform: dujiao-next
@@ -482,7 +487,8 @@ sources:
     base_url: https://jzai1688.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-kkfaka
     name: kkfaka.xyz
     platform: dujiao-next
@@ -517,7 +523,7 @@ sources:
     base_url: https://rainy.0860342.xyz
     tier: warm
     verifiable: true
-    enabled: true
+    enabled: false # DNS NXDOMAIN globally verified 2026-12-28
   - token: dujiao-s-ka8
     name: s.ka8.ai
     platform: dujiao-next
@@ -596,14 +602,15 @@ sources:
     base_url: https://zhanghao66.com
     tier: hot
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-aisou
     name: Aisou智充
     platform: acg-faka
     base_url: https://aisou.pro
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    enabled: false # Beijing ECS DNS poisoned; CF relay HTTP 403 WAF
   - token: acg-talkai
     name: ai-buy
     platform: acg-faka
@@ -680,6 +687,7 @@ sources:
     base_url: https://yufenggpt.com
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-liuneng
     name: 刘能AI
@@ -757,7 +765,8 @@ sources:
     base_url: https://www.aixiamo.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-aihao66
     name: 阿泽
     platform: acg-faka
@@ -785,7 +794,8 @@ sources:
     base_url: https://shaokai88.vip
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-xmkami
     name: 熊猫卡网
     platform: acg-faka
@@ -799,6 +809,7 @@ sources:
     base_url: https://ycy.baibaicat.site
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-cheggnow
     name: 晴天小店
@@ -806,7 +817,8 @@ sources:
     base_url: https://cool.cheggnow.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-prismaishop
     name: Prism会员小铺
     platform: acg-faka
@@ -820,7 +832,7 @@ sources:
     base_url: https://ai-melody.store
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    enabled: false # Beijing ECS DNS poisoned; CF relay HTTP 456 JS guard
   - token: acg-ai235
     name: AI批发店铺
     platform: acg-faka
@@ -841,7 +853,8 @@ sources:
     base_url: https://ki1.me
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-luxifa
     name: 路西法小铺
     platform: acg-faka
@@ -1223,7 +1236,8 @@ sources:
       - /perplexity
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: schema-openmead
     name: openmead.com
     platform: schema-org
@@ -1253,7 +1267,8 @@ sources:
     base_url: https://upclaude.com/purchase
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: schema-getplus
     name: www.getplus.ai
     platform: schema-org
@@ -1288,6 +1303,7 @@ sources:
       - /products/chatgpt-pro-20x-chongzhi
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: schema-zeroai
     name: zeroai.si
@@ -1317,6 +1333,7 @@ sources:
     base_url: https://xingqiaosub.com/
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
 
 
@@ -1544,6 +1561,7 @@ sources:
     base_url: https://aihuatian.top
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-faka.bbanai.site
     name: faka.bbanai.site
@@ -1601,6 +1619,7 @@ sources:
     base_url: https://kw.yaoyao.chat
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-store.tu-zi.com
     name: store.tu-zi.com
@@ -1643,6 +1662,7 @@ sources:
     base_url: https://www.chu10086.com
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-www.gptblus.com
     name: www.gptblus.com
@@ -1909,6 +1929,111 @@ sources:
     name: www.chong-zhen.com
     platform: schema-org
     base_url: https://www.chong-zhen.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  # Verified Beijing-ECS-reachable public catalogs added 2026-12-28
+  - token: dujiao-91aivip
+    name: 91AIVIP
+    platform: dujiao-next
+    base_url: https://91aivip.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-iosvv
+    name: 草帽工坊
+    platform: dujiao-next
+    base_url: https://iosvv.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-paocn
+    name: GPT数字服务中心
+    platform: dujiao-next
+    base_url: https://paocn.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: dujiao-gpt-buy
+    name: GPT-Buy
+    platform: dujiao-next
+    base_url: https://www.gpt-buy.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-ycloudshop
+    name: ycloudshop.com
+    platform: acg-faka
+    base_url: https://ycloudshop.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-didushan
+    name: store.didushan.com
+    platform: acg-faka
+    base_url: https://store.didushan.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-buy-xu-ai
+    name: buy.xu-ai.top
+    platform: acg-faka
+    base_url: https://buy.xu-ai.top
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: acg-cursorvip
+    name: shop.cursorvip.com
+    platform: acg-faka
+    base_url: https://shop.cursorvip.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: woo-vneedai
+    name: vneedai.com
+    platform: woocommerce
+    base_url: https://vneedai.com
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-nova-shop
+    name: Lil Ant
+    platform: schema-org
+    base_url: https://purchase.nova-shop.work/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-chongpay
+    name: ChongPay
+    platform: schema-org
+    base_url: https://chongpay.com/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-guguji
+    name: 咕咕鸡推特蓝V代充
+    platform: schema-org
+    base_url: https://guguji.cc.cd/
+    tier: warm
+    verifiable: true
+    enabled: true
+
+  - token: schema-getgemini
+    name: Gemini 代充
+    platform: schema-org
+    base_url: https://getgemini.net/
     tier: warm
     verifiable: true
     enabled: true
