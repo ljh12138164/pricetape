@@ -10,9 +10,40 @@ const [initialProducts, initialOffers] = await Promise.all([
   loadBuildOffers("chatgpt-plus"),
 ]);
 
+const latestObservedAt =
+  initialProducts
+    .map((p) => p.latest_observed_at)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .at(-1) || undefined;
+
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${siteOrigin}/#organization`,
+      name: "PriceTape",
+      url: `${siteOrigin}/`,
+      logo: `${siteOrigin}/favicon.svg`,
+      description:
+        "实时对比 200+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+      sameAs: [
+        "https://ljhboard.cn",
+        "https://cloud.ljhboard.cn",
+        "https://software.ljhboard.cn",
+        "https://github.com/ljh12138164/pricetape",
+      ],
+    },
+    {
+      "@type": "Person",
+      "@id": "https://ljhboard.cn/about#person",
+      name: "LJH",
+      url: "https://ljhboard.cn/about",
+      jobTitle: "Independent Software Engineer",
+      description: "PriceTape、CloudTape 与 SoftRack 的独立开发者与维护者。",
+      sameAs: ["https://ljhboard.cn/about", "https://github.com/ljh12138164"],
+    },
     {
       "@type": "WebSite",
       "@id": `${siteOrigin}/#website`,
@@ -20,8 +51,11 @@ const jsonLd = {
       alternateName: "PriceTape AI 订阅实时比价",
       url: `${siteOrigin}/`,
       inLanguage: "zh-CN",
+      publisher: { "@id": `${siteOrigin}/#organization` },
+      author: { "@id": "https://ljhboard.cn/about#person" },
+      ...(latestObservedAt ? { dateModified: latestObservedAt } : {}),
       description:
-        "实时对比 170+ 第三方店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor Pro、Gemini Pro、Grok 与 Perplexity 便宜代充、独享成品号、卡密和拼车价格，每 5–15 分钟更新，下单前可一键查库存。",
+        "实时对比 200+ 第三方店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor Pro、Gemini Pro、Grok 与 Perplexity 便宜代充、独享成品号、卡密和拼车价格，每 5–15 分钟更新，下单前可一键查库存。",
     },
     {
       "@type": "WebApplication",
@@ -32,6 +66,7 @@ const jsonLd = {
       operatingSystem: "Web",
       inLanguage: "zh-CN",
       isAccessibleForFree: true,
+      publisher: { "@id": `${siteOrigin}/#organization` },
       offers: {
         "@type": "Offer",
         price: "0",

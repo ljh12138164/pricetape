@@ -703,7 +703,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
 
                               <td>
                                 <div className="pt-title-main">
-                                  <a className="pt-title-link" href={`/offer/?id=${offer.id}`}>
+                                  <a className="pt-title-link" href={`/offer/?id=${offer.id}`} rel="nofollow">
                                     {offer.title}
                                     {offer.variant_name && (
                                       <span className="pt-variant-sep"> · {offer.variant_name}</span>
@@ -835,6 +835,74 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                   )}
                 </>
               )}
+            </div>
+          </section>
+
+          <section className="pt-guide-section" aria-label="价格口径与常见问题">
+            <article className="pt-guide-card">
+              <h2>{activeProduct.display_name} 当前第三方最低价是多少？</h2>
+              <p>
+                {activeProduct.lowest_price_cny != null ? (
+                  <>
+                    {activeProduct.display_name} 目前覆盖 <strong>{activeProduct.shop_count}</strong> 家店铺、{" "}
+                    <strong>{activeProduct.in_stock_count}</strong> 条正常在售报价，最低价{" "}
+                    <strong>{formatPrice(activeProduct.lowest_price_cny, "CNY")}</strong>
+                    {activeProduct.median_price_cny != null && (
+                      <>
+                        ，中位价 <strong>{formatPrice(activeProduct.median_price_cny, "CNY")}</strong>
+                      </>
+                    )}
+                    。
+                  </>
+                ) : (
+                  <>
+                    {activeProduct.display_name} 目前收录 <strong>{activeProduct.shop_count}</strong> 家第三方店铺公开报价，有货条目与价格随采集自动更新。
+                  </>
+                )}
+                官方定价为{" "}
+                <a href={activeProduct.official_url} target="_blank" rel="noopener noreferrer">
+                  ${activeProduct.official_price_usd}/月（折合约 ¥{officialCNYRef.toFixed(0)}）
+                </a>
+                ，实际下单价以原店页面为准。
+              </p>
+            </article>
+
+            <article className="pt-guide-card">
+              <h2>代充、独享成品号、卡密与拼车有什么区别？</h2>
+              <ul>
+                <li><strong>官方直充 / 代充</strong>：充值至本人账号，保留历史记录，但需核对店铺是否需要登录凭证。</li>
+                <li><strong>独享成品号</strong>：店铺交付新账号供单人使用，建议收货后及时确认密码与绑定邮箱。</li>
+                <li><strong>卡密 / 兑换码</strong>：凭兑换码自助激活，无需交出主账号权限。</li>
+                <li><strong>共享 / 拼车</strong>：多人共用席位或家庭组，单价最低，但存在限额与售后波动风险。</li>
+              </ul>
+            </article>
+
+            <article className="pt-guide-card">
+              <h2>数据多久更新，异常低价如何过滤？</h2>
+              <p>
+                PriceTape 每 5–15 分钟增量抓取公开无验证商品页。低于 ¥1 或低于同类在售中位数 40% 的引流价自动标记为异常并默认折叠。点击「查库存」触发单条实时复核（60 秒冷却、2.5 秒超时保护），不存储订单号或账号凭证。
+              </p>
+            </article>
+
+            <div className="pt-guide-meta">
+              <span>
+                维护者：
+                <a href="https://ljhboard.cn/about" rel="author">LJH（独立开发者）</a>
+              </span>
+              {activeProduct.latest_observed_at && (
+                <span>
+                  数据核查：
+                  <time dateTime={activeProduct.latest_observed_at}>
+                    {activeProduct.latest_observed_at.slice(0, 10)}
+                  </time>
+                </span>
+              )}
+              <span>
+                相关站点：
+                <a href="https://cloud.ljhboard.cn/">CloudTape</a> ·{" "}
+                <a href="https://software.ljhboard.cn/">SoftRack</a> ·{" "}
+                <a href="https://github.com/ljh12138164/pricetape" target="_blank" rel="noopener noreferrer">GitHub</a>
+              </span>
             </div>
           </section>
 
