@@ -30,6 +30,8 @@ var placeholderAnomalyKeywords = []string{
 
 var planPattern = regexp.MustCompile(`plus|pro(?:[^a-z]|$)|max|ultra|premium|(?:^|[^a-z])go(?:[^a-z]|$)|(?:5|10|20|25|50)[x×]|(?:100|200|500) *(?:美刀|刀|美元|美金|\$)`)
 
+var xPremium = regexp.MustCompile(`(?:^|[^a-z0-9])x premium`)
+
 var cursorFreePlan = regexp.MustCompile(`(?:^|cursor[\s_-]*)free\b`)
 
 var bundledFlowCredits = regexp.MustCompile(`[|｜(（+＋]\s*\d[\d,]*\s*flow\s*积分\s*([|｜)）]|$)`)
@@ -115,10 +117,10 @@ func productFamily(text string) string {
 		{"claude", []string{"claude", "anthropic", "克劳德"}},
 		{"gemini", []string{"gemini", "google ai", "google one ai"}},
 		{"cursor", []string{"cursor"}},
-		{"grok", []string{"grok", "x premium"}},
+		{"grok", []string{"grok"}},
 		{"perplexity", []string{"perplexity", "pplx"}},
 	} {
-		if containsAny(text, brand.aliases...) {
+		if containsAny(text, brand.aliases...) || (brand.name == "grok" && xPremium.MatchString(text)) {
 			if family != "" {
 				return "mixed"
 			}
