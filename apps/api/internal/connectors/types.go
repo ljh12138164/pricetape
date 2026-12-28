@@ -394,8 +394,11 @@ func (c *SafeClient) doJSON(req *http.Request, dst any) error {
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 		return fmt.Errorf("%w: HTTP %d", ErrWAFOrRateLimited, resp.StatusCode)
 	}
+	if resp.StatusCode >= 500 {
+		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)
+	}
 	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "html") {
-		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
+		return fmt.Errorf("%w: unexpected HTML response (HTTP %d)", ErrWAFOrRateLimited, resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))
@@ -407,7 +410,7 @@ func (c *SafeClient) doJSON(req *http.Request, dst any) error {
 	}
 	trimmed := strings.TrimSpace(string(body))
 	if strings.HasPrefix(trimmed, "<") {
-		return fmt.Errorf("%w: unexpected HTML response", ErrWAFOrRateLimited)
+		return fmt.Errorf("%w: unexpected HTML response (HTTP %d)", ErrWAFOrRateLimited, resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("upstream HTTP %d", resp.StatusCode)

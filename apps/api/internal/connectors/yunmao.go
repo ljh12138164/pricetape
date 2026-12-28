@@ -38,6 +38,7 @@ type Yunmao struct {
 	slot               chan struct{}
 	interval           time.Duration
 	next, limitedUntil time.Time
+	limitStreak        int
 }
 
 func newShopAPIConnector(c *SafeClient, platform, host string, interval time.Duration) *Yunmao {
@@ -56,7 +57,7 @@ func NewYunmao(c *SafeClient) *Yunmao {
 }
 
 func NewLiandong(c *SafeClient) *Yunmao {
-	return newShopAPIConnector(c, "liandong", "wzyp.cn", 1200*time.Millisecond)
+	return newShopAPIConnector(c, "liandong", "wzyp.cn", 2*time.Second)
 }
 
 func (y *Yunmao) Platform() string { return y.platform }
@@ -117,8 +118,15 @@ func (y *Yunmao) page(ctx context.Context, shop, baseURL, keywords string, page 
 	}, headers, dst)
 	y.next = time.Now().Add(y.interval)
 	if errors.Is(err, ErrWAFOrRateLimited) {
-		// Match the scheduler's first WAF cooldown across this shared host.
-		y.limitedUntil = time.Now().Add(30 * time.Minute)
+		y.limitStreak++
+		cooldown := 5 * time.Minute
+		switch {
+		case y.limitStreak >= 3:
+			cooldown = 30 * time.Minute
+		case y.limitStreak == 2:
+			cooldown = 15 * time.Minute
+		}
+		y.limitedUntil = time.Now().Add(cooldown)
 	}
 	if err != nil {
 		return err
@@ -126,6 +134,7 @@ func (y *Yunmao) page(ctx context.Context, shop, baseURL, keywords string, page 
 	if dst.Code != 1 {
 		return fmt.Errorf("%s catalog unavailable (code %d)", y.platform, dst.Code)
 	}
+	y.limitStreak = 0
 	return nil
 }
 

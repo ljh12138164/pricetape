@@ -198,3 +198,58 @@ func TestLiandongLargeShopKeywordsMode(t *testing.T) {
 		t.Fatalf("expected %d keywords queried, got %d", len(yunmaoSearchKeywords), len(seenKW))
 	}
 }
+
+func TestLiandong502HTMLDoesNotLockHostAndProgressiveCooldown(t *testing.T) {
+	shop1 := "https://wzyp.cn/shop/S1"
+	shop2 := "https://wzyp.cn/shop/S2"
+	calls := 0
+	client := NewTestClient(&http.Client{Transport: yunmaoMock(func(r *http.Request) (*http.Response, error) {
+		calls++
+		switch calls {
+		case 1:
+			return &http.Response{
+				StatusCode: 502,
+				Body:       io.NopCloser(strings.NewReader("<html>502 Bad Gateway</html>")),
+				Header:     http.Header{"Content-Type": {"text/html"}},
+			}, nil
+		case 2:
+			body := yunmaoPage(1, `{"goods_key":"k1","link":"https://wzyp.cn/item/k1","user":{"link":"https://wzyp.cn/shop/S2","nickname":"Shop2"},"name":"ChatGPT Plus 月卡","category":{"name":"GPT"},"price":68,"goods_type":"card","extend":{"limit_count":1,"stock_count":5,"show_stock_type":0}}`)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+		case 3, 4, 5:
+			return &http.Response{StatusCode: 429, Body: io.NopCloser(strings.NewReader("rate limited")), Header: http.Header{"Content-Type": {"text/plain"}}}, nil
+		default:
+			body := yunmaoPage(1, `{"goods_key":"k2","link":"https://wzyp.cn/item/k2","user":{"link":"https://wzyp.cn/shop/S2","nickname":"Shop2"},"name":"ChatGPT Plus 月卡","category":{"name":"GPT"},"price":68,"goods_type":"card","extend":{"limit_count":1,"stock_count":5,"show_stock_type":0}}`)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+		}
+	})})
+	ld := NewLiandong(client)
+	ld.interval = 0
+
+	// 1) HTTP 502 HTML must NOT be misclassified as ErrWAFOrRateLimited or lock out subsequent shops.
+	if _, _, err := ld.FetchShop(context.Background(), shop1); err == nil || errors.Is(err, ErrWAFOrRateLimited) {
+		t.Fatalf("502 HTML should be transient upstream error, got %v", err)
+	}
+	if name, out, err := ld.FetchShop(context.Background(), shop2); err != nil || name != "Shop2" || len(out) != 1 {
+		t.Fatalf("subsequent shop should not be locked out after 502: name=%q len=%d err=%v", name, len(out), err)
+	}
+
+	// 2) Progressive host cooldown: 5m -> 15m -> 30m, then reset on success.
+	for i, wantMin := range []time.Duration{5 * time.Minute, 15 * time.Minute, 30 * time.Minute} {
+		ld.limitedUntil = time.Time{}
+		before := time.Now()
+		if _, _, err := ld.FetchShop(context.Background(), shop1); !errors.Is(err, ErrWAFOrRateLimited) {
+			t.Fatalf("step %d: expected ErrWAFOrRateLimited, got %v", i+1, err)
+		}
+		got := ld.limitedUntil.Sub(before)
+		if got < wantMin-2*time.Second || got > wantMin+2*time.Second {
+			t.Fatalf("step %d: cooldown=%v want ~%v", i+1, got, wantMin)
+		}
+	}
+	ld.limitedUntil = time.Time{}
+	if _, _, err := ld.FetchShop(context.Background(), shop2); err != nil {
+		t.Fatalf("expected recovery after cooldown: %v", err)
+	}
+	if ld.limitStreak != 0 {
+		t.Fatalf("expected limitStreak reset to 0 after success, got %d", ld.limitStreak)
+	}
+}
