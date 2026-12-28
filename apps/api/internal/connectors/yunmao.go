@@ -63,10 +63,10 @@ func NewLiandong(c *SafeClient) *Yunmao {
 func (y *Yunmao) Platform() string { return y.platform }
 
 type yunmaoListing struct {
-	GoodsKey             string `json:"goods_key"`
-	GoodsType            string `json:"goods_type"`
-	Link, Name, Currency string
-	Price                flexFloat
+	GoodsKey                          string `json:"goods_key"`
+	GoodsType                         string `json:"goods_type"`
+	Link, Name, Description, Currency string
+	Price                             flexFloat
 	User                 struct {
 		Link     string
 		Nickname string
@@ -260,7 +260,8 @@ func (v yunmaoListing) subscription(prefix string) (RawItem, bool) {
 	stock := v.Extend.StockCount
 	item := RawItem{
 		SourceKey: prefix + ":" + v.GoodsKey, Title: title, CategoryName: category,
-		Price: float64(v.Price), Currency: "CNY", InStock: stock != nil && *stock > 0,
+		Description: v.Description,
+		Price:       float64(v.Price), Currency: "CNY", InStock: stock != nil && *stock > 0,
 		AutoDelivery: true, SourceURL: v.Link,
 	}
 	if v.Extend.ShowStockType != nil && *v.Extend.ShowStockType == 0 && stock != nil && *stock >= 0 {

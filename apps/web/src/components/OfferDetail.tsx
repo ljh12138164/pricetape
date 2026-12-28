@@ -436,6 +436,13 @@ export function OfferDetail() {
               )}
             </section>
 
+            {offer.description?.trim() && (
+              <section className="pt-detail-card" aria-label="商品说明">
+                <h2 className="pt-detail-sec-title">商品说明</h2>
+                <p className="pt-detail-desc-body">{offer.description}</p>
+              </section>
+            )}
+
             <section className="pt-detail-card" aria-label="近 30 天价格与库存走势">
               <h2 className="pt-detail-sec-title">近 30 天价格与库存走势</h2>
               <DetailHistoryBlock points={history} />

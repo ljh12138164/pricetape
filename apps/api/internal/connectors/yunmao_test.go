@@ -143,7 +143,7 @@ func TestLiandongWzypTeamAndAlreadyVerified(t *testing.T) {
 			t.Fatalf("unexpected liandong request: %s referer=%s", r.URL, r.Header.Get("Referer"))
 		}
 		body := yunmaoPage(3,
-			`{"goods_key":"9761zo","link":"https://wzyp.cn/item/9761zo","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"质保，已接马成品可用6.3｜OpenAI Team 单人独享号（账密+2FA）","category":{"name":"G Team成品账号"},"price":15.9,"goods_type":"card","extend":{"limit_count":1,"stock_count":12,"show_stock_type":0}}`,
+			`{"goods_key":"9761zo","link":"https://wzyp.cn/item/9761zo","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"质保，已接马成品可用6.3｜OpenAI Team 单人独享号（账密+2FA）","description":"<p>含账密与2FA<br/>质保首登</p>","category":{"name":"G Team成品账号"},"price":15.9,"goods_type":"card","extend":{"limit_count":1,"stock_count":12,"show_stock_type":0}}`,
 			`{"goods_key":"z1fz5z","link":"https://wzyp.cn/item/z1fz5z","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"【1228新号】已接马-- 精品PLUS","category":{"name":"GPT"},"price":40.8,"goods_type":"card","extend":{"limit_count":1,"stock_count":1,"show_stock_type":0}}`,
 			`{"goods_key":"c9r1dt","link":"https://wzyp.cn/item/c9r1dt","user":{"link":"https://wzyp.cn/shop/K1PKHQ1F","nickname":"Yonnani"},"name":"美+1长效接马codex绑定注册通用PLUS接马","category":{"name":"接码"},"price":5,"goods_type":"card","extend":{"limit_count":1,"stock_count":80,"show_stock_type":0}}`,
 		)
@@ -155,8 +155,8 @@ func TestLiandongWzypTeamAndAlreadyVerified(t *testing.T) {
 	if err != nil || name != "Yonnani" || len(out) != 2 {
 		t.Fatalf("liandong fetch got name=%q len=%d err=%v out=%+v", name, len(out), err, out)
 	}
-	if out[0].SourceKey != "liandong:9761zo" || out[1].SourceKey != "liandong:z1fz5z" {
-		t.Fatalf("unexpected keys: %+v", out)
+	if out[0].SourceKey != "liandong:9761zo" || out[1].SourceKey != "liandong:z1fz5z" || !strings.Contains(out[0].Description, "质保首登") {
+		t.Fatalf("unexpected keys/desc: %+v", out)
 	}
 	if _, _, err := ld.FetchShop(context.Background(), yunmaoShop); !errors.Is(err, ErrNonPublicURL) {
 		t.Fatalf("liandong should reject catfk.com: %v", err)

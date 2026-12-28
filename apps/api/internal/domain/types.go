@@ -82,6 +82,7 @@ type Offer struct {
 	Title          string     `json:"title"`
 	VariantName    string     `json:"variant_name"`
 	CategoryName   string     `json:"category_name"`
+	Description    string     `json:"description,omitempty"`
 	Price          float64    `json:"price"`
 	Currency       string     `json:"currency"`
 	StockCount     *int       `json:"stock_count"`
