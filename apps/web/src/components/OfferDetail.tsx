@@ -378,6 +378,10 @@ export function OfferDetail() {
                     href={outboundHref}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
+                    data-umami-event="go_shop"
+                    data-umami-event-product={offer.product_slug}
+                    data-umami-event-platform={offer.platform}
+                    data-umami-event-shop={offer.shop_token}
                     onClick={(e) => {
                       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                       if (isJumpDisclaimerSkipped()) return;
@@ -400,6 +404,9 @@ export function OfferDetail() {
                     className="pt-btn pt-detail-action-btn"
                     disabled={verifyState.loading}
                     onClick={handleVerify}
+                    data-umami-event="verify_stock"
+                    data-umami-event-product={offer.product_slug}
+                    data-umami-event-platform={offer.platform}
                   >
                     <RefreshCw size={13} className={verifyState.loading ? "spin" : ""} />
                     {verifyState.loading ? "实时查询中..." : "点前查库存"}

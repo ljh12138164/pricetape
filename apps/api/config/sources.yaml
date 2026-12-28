@@ -2046,3 +2046,749 @@ sources:
     tier: warm
     verifiable: true
     enabled: false
+
+  # 链动小铺 (wzyp.cn) — verified live AI shops
+  - token: liandong-0000
+    name: "AI海外账号-将于1月1号搬迁"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/0000
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-2tf3cyfl
+    name: "狗儿"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/2TF3CYFL
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-3f5yow2h
+    name: "曼波AI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/3F5YOW2H
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-493lpm9d
+    name: "兔子AI百宝箱"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/493LPM9D
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-4bnc2s1r
+    name: "小鸟的AI小铺"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/4BNC2S1R
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-5ofqxim1
+    name: "冷热lab"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/5OFQXIM1
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-66666sms
+    name: "SMS-AIShop"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/66666SMS
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-6vguklc8
+    name: "蟹老板"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/6VGUKLC8
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-7lfucyi0
+    name: "FranklyBuilds的AI小店"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/7LFUCYI0
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-911
+    name: "金幺の小店"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/911
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-992309
+    name: "蟹老板"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/992309
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-aidijia
+    name: "真的不赚钱，就为了交个朋友"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/AIDIJIA
+    tier: cold
+    verifiable: false
+    enabled: true
+  - token: liandong-aileader
+    name: "AI 源头渠道"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/Aileader
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-aying
+    name: "Ai俱乐部"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/Aying
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-c3c5nvnk
+    name: "商家6725"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/C3C5NVNK
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-esdbye2x
+    name: "知客AI（对接：ZKAI）"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/ESDBYE2X
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-frnx1zu8
+    name: "追梦AI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/FRNX1ZU8
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-gptxp
+    name: "G小铺"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/gptxp
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-gueoi7z9
+    name: "鹰鹰小铺"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/GUEOI7Z9
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-gv0hq2c0
+    name: "Super AI 苏帕AI的小铺 全网底价 对接马：yahello"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/GV0HQ2C0
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-i4yi17o4
+    name: "LoveX-最全海外充值站"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/I4YI17O4
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-ik1xf5ca
+    name: "MoKa"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/IK1XF5CA
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-jxfblwpz
+    name: "蒹葭工作室"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/JXFBLWPZ
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-k1pkhq1f
+    name: "Yonnani"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/K1PKHQ1F
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-kfla
+    name: "橘子Ai源头🍊越南成品号批发对接马：98qg3007"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/KFLA
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-kfnrcfgc
+    name: "海神-Ai-大玩家（招代理）"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/KFNRCFGC
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-luoerl
+    name: "与世隔绝的AI小店"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/luoerl
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-m18v0xvf
+    name: "陆柒科技"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/M18V0XVF
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-maynorai
+    name: "MaynorAI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/maynorai
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-mirage
+    name: "幻境MirageAI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/mirage
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-moyanovo
+    name: "moyanovo"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/moyanovo
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-nfcg5cvm
+    name: "陈平安"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/NFCG5CVM
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-ocbp9cjz
+    name: "sms688🔥对接马qy688"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/OCBP9CJZ
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-odi7tt6o
+    name: "吾爱API"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/ODI7TT6O
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-oiai
+    name: "Oiai"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/oiai
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-ouj1hpbv
+    name: "chiyu"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/OUJ1HPBV
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-pixelshop
+    name: "Gemini源头供货商"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/pixelshop
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-pp47xs8k
+    name: "YOUGO科技 | 对接马：568bvl3t"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/PP47XS8K
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-pricememo
+    name: "彩头AI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/pricememo
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-qingwaaa
+    name: "青蛙AI·低价源头"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/qingwaAA
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-sj1bejac
+    name: "NexToken"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/SJ1BEJAC
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-tsw7diei
+    name: "ai主理人"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/TSW7DIEI
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-v2yzifwm
+    name: "哇咔咔的AI小店"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/V2YZIFWM
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-v4e0e6t7
+    name: "Chineseworkshops"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/V4E0E6T7
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-w89itldc
+    name: "AI大卖家"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/W89ITLDC
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-xiamai
+    name: "G_plus_批发"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/xiamai
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-xxx
+    name: "X岛"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/xxx
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-z65qs0qg
+    name: "幽羊 AI"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/Z65QS0QG
+    tier: cold
+    verifiable: false
+    enabled: true
+  - token: liandong-z6i0vz0q
+    name: "AI 云智聪聪"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/Z6I0VZ0Q
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: liandong-zpisrc7g
+    name: "琪琪科技"
+    platform: liandong
+    base_url: https://wzyp.cn/shop/ZPISRC7G
+    tier: warm
+    verifiable: false
+    enabled: true
+
+  # 云猫寄售 (catfk.com) — newly verified live AI shops
+  - token: yunmao-12138
+    name: "笑脸"
+    platform: yunmao
+    base_url: https://catfk.com/shop/12138
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-3hoz2c4c
+    name: "XiaoAI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/3HOZ2C4C
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-3zky5tw5
+    name: "大白鹅AI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/3ZKY5TW5
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-609pdrxo
+    name: "YUJAN宇见Ai-Plus Pro-源头直供【招代理】"
+    platform: yunmao
+    base_url: https://catfk.com/shop/609PDRXO
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-657x9rzt
+    name: "坏小子"
+    platform: yunmao
+    base_url: https://catfk.com/shop/657X9RZT
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-7m1a0dfn
+    name: "AI乐园"
+    platform: yunmao
+    base_url: https://catfk.com/shop/7M1A0DFN
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-8h1nafy9
+    name: "TorAI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/8H1NAFY9
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-8s9l5hxf
+    name: "云边小铺"
+    platform: yunmao
+    base_url: https://catfk.com/shop/8S9L5HXF
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-aibeibei
+    name: "AI贝贝"
+    platform: yunmao
+    base_url: https://catfk.com/shop/aibeibei
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-aijp
+    name: "云洲AI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/aijp
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-antipro
+    name: "Antipro（请看店铺公告）"
+    platform: yunmao
+    base_url: https://catfk.com/shop/Antipro
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-av9idlyu
+    name: "老周AI批发"
+    platform: yunmao
+    base_url: https://catfk.com/shop/AV9IDLYU
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-bv3t3vhn
+    name: "汇聚AI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/BV3T3VHN
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-c3d1asch
+    name: "Sakura"
+    platform: yunmao
+    base_url: https://catfk.com/shop/C3D1ASCH
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-cat
+    name: "AI猫站长"
+    platform: yunmao
+    base_url: https://catfk.com/shop/cat
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-cj8xvofm
+    name: "259AI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/CJ8XVOFM
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-clarke
+    name: "Clarke ai商城"
+    platform: yunmao
+    base_url: https://catfk.com/shop/clarke
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-cox
+    name: "codex官方低价"
+    platform: yunmao
+    base_url: https://catfk.com/shop/cox
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-d415ugyw
+    name: "byy"
+    platform: yunmao
+    base_url: https://catfk.com/shop/D415UGYW
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-dora
+    name: "欧沃Ai"
+    platform: yunmao
+    base_url: https://catfk.com/shop/dora
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-evvk2n6h
+    name: "AI铺子"
+    platform: yunmao
+    base_url: https://catfk.com/shop/EVVK2N6H
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-fengqingyun
+    name: "fengqingyunmath"
+    platform: yunmao
+    base_url: https://catfk.com/shop/fengqingyun
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-fhcphdwe
+    name: "66hk ai（gptpro/Claude卡付成本价）"
+    platform: yunmao
+    base_url: https://catfk.com/shop/FHCPHDWE
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-gipita
+    name: "鸡屁塔批发卡网"
+    platform: yunmao
+    base_url: https://catfk.com/shop/GIPITA
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-gpt888
+    name: "奇点ai源头工厂（全网高性价比）"
+    platform: yunmao
+    base_url: https://catfk.com/shop/gpt888
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-ix7u2okl
+    name: "Caspian"
+    platform: yunmao
+    base_url: https://catfk.com/shop/IX7U2OKL
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-jxtw1swe
+    name: "快到碗里来"
+    platform: yunmao
+    base_url: https://catfk.com/shop/JXTW1SWE
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-lazymo
+    name: "懒人ai"
+    platform: yunmao
+    base_url: https://catfk.com/shop/lazymo
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-lmqicu
+    name: "AI-Tibo-Aster （源头代理对接：GPT666）"
+    platform: yunmao
+    base_url: https://catfk.com/shop/lmqicu
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-lwq
+    name: "AI不源头"
+    platform: yunmao
+    base_url: https://catfk.com/shop/lwq
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-mrnf
+    name: "ai小铺"
+    platform: yunmao
+    base_url: https://catfk.com/shop/mrnf
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-ok1
+    name: "即刻智联AI（对接马∶ok1）"
+    platform: yunmao
+    base_url: https://catfk.com/shop/ok1
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-oovjuwkf
+    name: "唛选ai"
+    platform: yunmao
+    base_url: https://catfk.com/shop/OOVJUWKF
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-pmd6z5mw
+    name: "为佬友服务"
+    platform: yunmao
+    base_url: https://catfk.com/shop/PMD6Z5MW
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-qaq
+    name: "QA小铺"
+    platform: yunmao
+    base_url: https://catfk.com/shop/qaq
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-qixia
+    name: "齐夏的ai"
+    platform: yunmao
+    base_url: https://catfk.com/shop/qixia
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-saiboxian
+    name: "代理猫"
+    platform: yunmao
+    base_url: https://catfk.com/shop/saiboxian
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-sanguine
+    name: "sanguine"
+    platform: yunmao
+    base_url: https://catfk.com/shop/sanguine
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-skuld
+    name: "skuld"
+    platform: yunmao
+    base_url: https://catfk.com/shop/skuld
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-stvne325
+    name: "极序科技"
+    platform: yunmao
+    base_url: https://catfk.com/shop/STVNE325
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-tcboys
+    name: "天才少年"
+    platform: yunmao
+    base_url: https://catfk.com/shop/tcboys
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-w3qb9xux
+    name: "GPT-Gemini稳定低价"
+    platform: yunmao
+    base_url: https://catfk.com/shop/W3QB9XUX
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-wanghaha
+    name: "王哈哈Ai"
+    platform: yunmao
+    base_url: https://catfk.com/shop/wanghaha
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-wqnioagz
+    name: "小克的AI公寓"
+    platform: yunmao
+    base_url: https://catfk.com/shop/WQNIOAGZ
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-x3ftoesg
+    name: "fenty小店"
+    platform: yunmao
+    base_url: https://catfk.com/shop/X3FTOESG
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-x6duhjy0
+    name: "屿风ai-可开普票-注意看商品说明"
+    platform: yunmao
+    base_url: https://catfk.com/shop/X6DUHJY0
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-xiangjiao
+    name: "香蕉"
+    platform: yunmao
+    base_url: https://catfk.com/shop/xiangjiao
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-xpsyyds6666
+    name: "L 龙崎"
+    platform: yunmao
+    base_url: https://catfk.com/shop/XPSyyds6666
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-xru9qvcs
+    name: "阳羊 AI（源头直冲）对接yangyang"
+    platform: yunmao
+    base_url: https://catfk.com/shop/XRU9QVCS
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-yayaai
+    name: "牙牙AI"
+    platform: yunmao
+    base_url: https://catfk.com/shop/yayaAI
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-yimeng
+    name: "一梦小店"
+    platform: yunmao
+    base_url: https://catfk.com/shop/yimeng
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-yixoqd2e
+    name: "AI小铺"
+    platform: yunmao
+    base_url: https://catfk.com/shop/YIXOQD2E
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-yujia
+    name: "哈哈哈的云小店"
+    platform: yunmao
+    base_url: https://catfk.com/shop/Yujia
+    tier: cold
+    verifiable: false
+    enabled: true
+  - token: yunmao-z4alyobb
+    name: "AI新时代"
+    platform: yunmao
+    base_url: https://catfk.com/shop/Z4ALYOBB
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-zero
+    name: "Zero零零"
+    platform: yunmao
+    base_url: https://catfk.com/shop/Zero
+    tier: warm
+    verifiable: false
+    enabled: true
+  - token: yunmao-ziww43bx
+    name: "河狸"
+    platform: yunmao
+    base_url: https://catfk.com/shop/ZIWW43BX
+    tier: warm
+    verifiable: false
+    enabled: true

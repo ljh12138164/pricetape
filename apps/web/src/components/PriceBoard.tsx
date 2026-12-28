@@ -777,6 +777,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                       href={outboundHref}
                                       target="_blank"
                                       rel="noopener noreferrer nofollow"
+                                      data-umami-event="go_shop"
+                                      data-umami-event-product={offer.product_slug}
+                                      data-umami-event-platform={offer.platform}
+                                      data-umami-event-shop={offer.shop_token}
                                       onClick={(e) => {
                                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                                         if (isJumpDisclaimerSkipped()) return;
@@ -799,6 +803,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                       className="pt-btn"
                                       disabled={vs?.loading}
                                       onClick={() => handleVerify(offer)}
+                                      data-umami-event="verify_stock"
+                                      data-umami-event-product={offer.product_slug}
+                                      data-umami-event-platform={offer.platform}
                                       title="实时查询该商品最新价格和库存（60 秒冷却）"
                                     >
                                       <RefreshCw size={11} className={vs?.loading ? "spin" : ""} />
@@ -810,6 +817,8 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                     type="button"
                                     className={`pt-btn ${isExpanded ? "active" : ""}`}
                                     onClick={() => toggleHistory(offer)}
+                                    data-umami-event="view_history"
+                                    data-umami-event-product={offer.product_slug}
                                     aria-expanded={isExpanded}
                                     title="查看近 30 天价格和库存变化"
                                   >

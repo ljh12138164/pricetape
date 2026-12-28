@@ -25,6 +25,7 @@ const PLATFORM_OPTIONS = [
   { value: "schema-org", label: "Schema.org" },
   { value: "woocommerce", label: "WooCommerce" },
   { value: "yunmao", label: "云猫寄售" },
+  { value: "liandong", label: "链动小铺" },
   { value: "16688", label: "16688" },
   { value: "merchant-json", label: "商家 Feed" },
 ];
@@ -89,7 +90,7 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
     for (const o of offers) {
       if (f.platform === "all" || o.platform === f.platform) {
         const cleaned = o.shop_name.replace(/[\u2800\p{Cf}\p{Cc}]/gu, "").trim();
-        const fallback = o.shop_token.replace(/^(dujiao-next|acg-faka|schema-org|woocommerce|yunmao|16688|merchant-json)-/, "");
+        const fallback = o.shop_token.replace(/^(dujiao-next|acg-faka|schema-org|woocommerce|yunmao|liandong|16688|merchant-json)-/, "");
         names.set(o.shop_token, /[\p{L}\p{N}]/u.test(cleaned) ? cleaned : fallback);
       }
     }

@@ -122,6 +122,10 @@ export function OutboundDisclaimerDialog({ offer, onClose }: OutboundDisclaimerD
                   href={target.href}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
+                  data-umami-event="go_shop_confirm"
+                  data-umami-event-product={offer.product_slug}
+                  data-umami-event-platform={offer.platform}
+                  data-umami-event-shop={offer.shop_token}
                   onClick={handleConfirm}
                 >
                   <span>知晓风险，前往原店铺</span>

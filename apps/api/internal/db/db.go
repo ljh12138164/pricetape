@@ -143,21 +143,27 @@ func (s *Store) SyncCatalog(ctx context.Context, cat config.CatalogFile) error {
 		}
 	}
 
+	staggerIdx := 0
 	for _, src := range cat.Sources {
 		tier := src.Tier
 		if tier == "" {
 			tier = domain.TierWarm
 		}
+		offsetSec := 0
+		if src.Enabled && (src.Platform == "liandong" || src.Platform == "yunmao") {
+			offsetSec = staggerIdx * 15
+			staggerIdx++
+		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO shops (token, name, platform, base_url, tier, verifiable, enabled, next_collect_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NOW() + ($8 * INTERVAL '1 second'))
 			ON CONFLICT (token) DO UPDATE SET
 				name = CASE WHEN shops.name = '' THEN EXCLUDED.name ELSE shops.name END,
 				platform = EXCLUDED.platform,
 				base_url = EXCLUDED.base_url,
 				verifiable = EXCLUDED.verifiable,
 				enabled = EXCLUDED.enabled`,
-			src.Token, src.Name, src.Platform, src.BaseURL, tier, src.Verifiable, src.Enabled,
+			src.Token, src.Name, src.Platform, src.BaseURL, tier, src.Verifiable, src.Enabled, offsetSec,
 		)
 		if err != nil {
 			return fmt.Errorf("upsert shop %s: %w", src.Token, err)

@@ -178,6 +178,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   "schema-org": "Schema.org",
   woocommerce: "WooCommerce",
   yunmao: "云猫寄售",
+  liandong: "链动小铺",
   "16688": "16688",
   "merchant-json": "商家 Feed",
 };
