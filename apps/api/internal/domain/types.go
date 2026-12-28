@@ -133,3 +133,42 @@ type VerifyResult struct {
 	Message    string `json:"message"`
 	Offer      Offer  `json:"offer"`
 }
+
+const DefaultUSDCNYRate = 7.25
+
+type FXInfo struct {
+	USDCNY    float64    `json:"usd_cny"`
+	Source    string     `json:"source"`
+	UpdatedAt *time.Time `json:"updated_at"`
+}
+
+type SubmissionRequest struct {
+	URL      string `json:"url"`
+	Platform string `json:"platform"`
+	Name     string `json:"name"`
+	Note     string `json:"note"`
+}
+
+type SubmissionRecord struct {
+	SubmittedURL  string
+	CanonicalURL  string
+	Platform      string
+	ShopToken     string
+	ShopName      string
+	Note          string
+	Status        string
+	MatchedOffers int
+	Message       string
+	SubmitterIP   string
+}
+
+type SubmissionResult struct {
+	Status        string `json:"status"`
+	Message       string `json:"message"`
+	Platform      string `json:"platform,omitempty"`
+	ShopToken     string `json:"shop_token,omitempty"`
+	ShopName      string `json:"shop_name,omitempty"`
+	CanonicalURL  string `json:"canonical_url,omitempty"`
+	MatchedOffers int    `json:"matched_offers,omitempty"`
+	InStockOffers int    `json:"in_stock_offers,omitempty"`
+}

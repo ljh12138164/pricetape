@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  DEFAULT_USD_CNY,
   fetchOfferDetail,
   fetchOffers,
   formatPrice,
@@ -18,6 +19,7 @@ import {
   fresherTimestamp,
   PLATFORM_LABELS,
   verifyOfferLive,
+  type FXInfo,
   type HistoryPoint,
   type Offer,
 } from "../lib/api";
@@ -25,8 +27,6 @@ import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclai
 import { PRODUCT_SEO_BY_SLUG } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
 import { ThemeToggle } from "./ThemeToggle";
-
-const USD_CNY_EST = 7.25;
 
 const EVENT_LABELS: Record<string, string> = {
   initial: "初次记录",
@@ -41,6 +41,7 @@ export function OfferDetail() {
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "not_found">("loading");
   const [offer, setOffer] = useState<Offer | null>(null);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
+  const [fxInfo, setFxInfo] = useState<FXInfo | null>(null);
   const [peers, setPeers] = useState<Offer[]>([]);
   const [verifyState, setVerifyState] = useState<{ loading: boolean; ok?: boolean; message?: string }>({
     loading: false,
@@ -66,6 +67,7 @@ export function OfferDetail() {
         }
         setOffer(res.offer);
         setHistory(res.history ?? []);
+        if (res.fx && res.fx.usd_cny > 0) setFxInfo(res.fx);
         setStatus("ready");
         const prodName = PRODUCT_SEO_BY_SLUG[res.offer.product_slug]?.displayName || res.offer.product_slug;
         document.title = `${res.offer.title} (${formatPrice(res.offer.price, res.offer.currency)}) — ${prodName} · PriceTape`;
@@ -90,7 +92,8 @@ export function OfferDetail() {
   }, []);
 
   const prodSeo = offer ? PRODUCT_SEO_BY_SLUG[offer.product_slug] : undefined;
-  const officialCnyRef = (prodSeo?.officialUsd ?? 0) * USD_CNY_EST;
+  const usdCnyRate = fxInfo?.usd_cny && fxInfo.usd_cny > 0 ? fxInfo.usd_cny : DEFAULT_USD_CNY;
+  const officialCnyRef = (prodSeo?.officialUsd ?? 0) * usdCnyRate;
   const deltaPct = useMemo(() => {
     if (!offer || offer.currency !== "CNY" || officialCnyRef <= 0) return null;
     return Math.round(((offer.price - officialCnyRef) / officialCnyRef) * 100);
@@ -467,7 +470,13 @@ export function OfferDetail() {
         )}
 
         <footer className="pt-footer" style={{ marginTop: 8 }}>
-          <div>价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（汇率按 1 USD ≈ ¥{USD_CNY_EST} 估算）。</div>
+          <div>
+            价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（
+            {fxInfo?.updated_at
+              ? `实时参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}，自动同步`
+              : `参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}`}
+            ）。
+          </div>
           <div className="mono">price.ljhboard.cn</div>
         </footer>
       </main>

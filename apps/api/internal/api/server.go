@@ -23,6 +23,9 @@ type Backend interface {
 	GetOfferHistory(ctx context.Context, offerID int64, days int) ([]domain.HistoryPoint, error)
 	ListRecentFeedEvents(ctx context.Context, limit int) ([]domain.FeedEvent, error)
 	VerifyOffer(ctx context.Context, offerID int64) (*domain.VerifyResult, error)
+	GetFXInfo(ctx context.Context) (domain.FXInfo, error)
+	CountEnabledShops(ctx context.Context) (int, error)
+	SubmitShop(ctx context.Context, req domain.SubmissionRequest, clientIP string) (domain.SubmissionResult, error)
 }
 
 type OfferQuery struct {
@@ -41,9 +44,13 @@ type Server struct {
 	backend          Backend
 	publicSiteURL    string
 	limiter          *ipRateLimiter
+	submitLimiter    *ipRateLimiter
 	mux              *http.ServeMux
 	productsMu       sync.Mutex
 	productsCache    []domain.ProductSummary
+	fxCache          domain.FXInfo
+	totalShopsCache  int
+	eventsCache      []domain.FeedEvent
 	productsCacheExp time.Time
 }
 
@@ -55,6 +62,7 @@ func NewServer(backend Backend, publicSiteURL string, verifyRatePerMin int) *Ser
 		backend:       backend,
 		publicSiteURL: strings.TrimRight(publicSiteURL, "/"),
 		limiter:       newIPRateLimiter(verifyRatePerMin, time.Minute),
+		submitLimiter: newIPRateLimiter(5, time.Hour),
 		mux:           http.NewServeMux(),
 	}
 	s.routes()
@@ -78,6 +86,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/offers/{id}", s.handleOfferDetail)
 	s.mux.HandleFunc("GET /api/v1/offers/{id}/history", s.handleOfferHistory)
 	s.mux.HandleFunc("POST /api/v1/offers/{id}/verify", s.handleOfferVerify)
+	s.mux.HandleFunc("POST /api/v1/submissions", s.handleSubmitShop)
 	s.mux.HandleFunc("GET /atom.xml", s.handleAtom)
 	s.mux.HandleFunc("GET /llms.txt", s.handleLLMs)
 	s.mux.HandleFunc("GET /index.md", s.handleMarkdownHome)
@@ -95,28 +104,49 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "time": time.Now().UTC().Format(time.RFC3339)})
 }
 
-func (s *Server) listProductsCached(ctx context.Context) ([]domain.ProductSummary, error) {
+func (s *Server) listProductsSnapshot(ctx context.Context) ([]domain.ProductSummary, domain.FXInfo, int, []domain.FeedEvent, error) {
 	now := time.Now()
 	s.productsMu.Lock()
 	if s.productsCache != nil && now.Before(s.productsCacheExp) {
-		cached := s.productsCache
+		products := s.productsCache
+		fx := s.fxCache
+		totalShops := s.totalShopsCache
+		events := s.eventsCache
 		s.productsMu.Unlock()
-		return cached, nil
+		return products, fx, totalShops, events, nil
 	}
 	s.productsMu.Unlock()
 
 	items, err := s.backend.ListProducts(ctx)
 	if err != nil {
-		return nil, err
+		return nil, domain.FXInfo{}, 0, nil, err
 	}
 	if items == nil {
 		items = []domain.ProductSummary{}
 	}
+	fx, fxErr := s.backend.GetFXInfo(ctx)
+	if fxErr != nil || fx.USDCNY <= 0 {
+		fx = domain.FXInfo{USDCNY: domain.DefaultUSDCNYRate, Source: "fallback"}
+	}
+	totalShops, _ := s.backend.CountEnabledShops(ctx)
+	events, _ := s.backend.ListRecentFeedEvents(ctx, 4)
+	if events == nil {
+		events = []domain.FeedEvent{}
+	}
+
 	s.productsMu.Lock()
 	s.productsCache = items
+	s.fxCache = fx
+	s.totalShopsCache = totalShops
+	s.eventsCache = events
 	s.productsCacheExp = time.Now().Add(15 * time.Second)
 	s.productsMu.Unlock()
-	return items, nil
+	return items, fx, totalShops, events, nil
+}
+
+func (s *Server) listProductsCached(ctx context.Context) ([]domain.ProductSummary, error) {
+	items, _, _, _, err := s.listProductsSnapshot(ctx)
+	return items, err
 }
 
 func (s *Server) invalidateProductsCache() {
@@ -129,15 +159,18 @@ func (s *Server) invalidateProductsCache() {
 func (s *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	items, err := s.listProductsCached(ctx)
+	items, fx, totalShops, events, err := s.listProductsSnapshot(ctx)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to load products"})
 		return
 	}
 	w.Header().Set("Cache-Control", "public, max-age=15")
 	writeJSON(w, http.StatusOK, map[string]any{
-		"generated_at": time.Now().UTC().Format(time.RFC3339),
-		"products":     items,
+		"generated_at":  time.Now().UTC().Format(time.RFC3339),
+		"products":      items,
+		"fx":            fx,
+		"total_shops":   totalShops,
+		"recent_events": events,
 	})
 }
 
@@ -214,10 +247,15 @@ func (s *Server) handleOfferDetail(w http.ResponseWriter, r *http.Request) {
 	if err != nil || history == nil {
 		history = []domain.HistoryPoint{}
 	}
+	fx, fxErr := s.backend.GetFXInfo(ctx)
+	if fxErr != nil || fx.USDCNY <= 0 {
+		fx = domain.FXInfo{USDCNY: domain.DefaultUSDCNYRate, Source: "fallback"}
+	}
 	w.Header().Set("Cache-Control", "public, max-age=15")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"offer":   offer,
 		"history": history,
+		"fx":      fx,
 	})
 }
 
@@ -278,6 +316,35 @@ func (s *Server) handleOfferVerify(w http.ResponseWriter, r *http.Request) {
 		s.invalidateProductsCache()
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleSubmitShop(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	clientIP := extractClientIP(r)
+	if !s.submitLimiter.Allow(clientIP) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "提交过于频繁，每小时最多提交 5 次，请稍后再试"})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	var req domain.SubmissionRequest
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求格式无效或内容过大"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 22*time.Second)
+	defer cancel()
+	res, err := s.backend.SubmitShop(ctx, req, clientIP)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "提交处理失败，请稍后重试"})
+		return
+	}
+	if res.Status == "admitted" {
+		s.invalidateProductsCache()
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 

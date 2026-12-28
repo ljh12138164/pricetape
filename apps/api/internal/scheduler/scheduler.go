@@ -30,6 +30,7 @@ type Options struct {
 	HotInterval  time.Duration
 	WarmInterval time.Duration
 	ColdInterval time.Duration
+	FXFetcher    func(ctx context.Context) (float64, string, error)
 }
 
 type Scheduler struct {
@@ -37,6 +38,7 @@ type Scheduler struct {
 	registry *connectors.Registry
 	opts     Options
 	logger   *slog.Logger
+	lastFX   time.Time
 }
 
 func New(store db.Repository, registry *connectors.Registry, opts Options, logger *slog.Logger) *Scheduler {
@@ -62,6 +64,7 @@ func New(store db.Repository, registry *connectors.Registry, opts Options, logge
 func (s *Scheduler) Run(ctx context.Context) {
 	s.logger.Info("scheduler started",
 		"hot", s.opts.HotInterval, "warm", s.opts.WarmInterval, "cold", s.opts.ColdInterval)
+	s.refreshFX(ctx)
 	s.runDue(ctx, false)
 
 	ticker := time.NewTicker(s.opts.TickInterval)
@@ -71,9 +74,31 @@ func (s *Scheduler) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if s.opts.FXFetcher != nil && time.Since(s.lastFX) >= 12*time.Hour {
+				s.refreshFX(ctx)
+			}
 			s.runDue(ctx, false)
 		}
 	}
+}
+
+func (s *Scheduler) refreshFX(ctx context.Context) {
+	if s.opts.FXFetcher == nil {
+		return
+	}
+	fxCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	rate, source, err := s.opts.FXFetcher(fxCtx)
+	if err != nil {
+		s.logger.Warn("fx refresh failed; keeping cached rate", "err", err)
+		return
+	}
+	if err := s.store.UpsertFXRate(fxCtx, "CNY", rate, source); err != nil {
+		s.logger.Warn("fx persist failed", "err", err)
+		return
+	}
+	s.lastFX = time.Now()
+	s.logger.Info("fx rate updated", "usd_cny", rate, "source", source)
 }
 
 // RunAllOnce refreshes enabled shops outside failure backoff.

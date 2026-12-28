@@ -18,12 +18,14 @@ import (
 	"pricetape/internal/db"
 	"pricetape/internal/domain"
 	"pricetape/internal/scheduler"
+	"pricetape/internal/submit"
 	"pricetape/internal/verify"
 )
 
 type appBackend struct {
-	store    db.Repository
-	verifier *verify.Verifier
+	store     db.Repository
+	verifier  *verify.Verifier
+	submitter *submit.Service
 }
 
 func (b *appBackend) Ping(ctx context.Context) error { return b.store.Ping(ctx) }
@@ -54,6 +56,15 @@ func (b *appBackend) ListRecentFeedEvents(ctx context.Context, limit int) ([]dom
 }
 func (b *appBackend) VerifyOffer(ctx context.Context, offerID int64) (*domain.VerifyResult, error) {
 	return b.verifier.VerifyOffer(ctx, offerID)
+}
+func (b *appBackend) GetFXInfo(ctx context.Context) (domain.FXInfo, error) {
+	return b.store.GetFXInfo(ctx)
+}
+func (b *appBackend) CountEnabledShops(ctx context.Context) (int, error) {
+	return b.store.CountEnabledShops(ctx)
+}
+func (b *appBackend) SubmitShop(ctx context.Context, req domain.SubmissionRequest, clientIP string) (domain.SubmissionResult, error) {
+	return b.submitter.Submit(ctx, req, clientIP)
 }
 
 func main() {
@@ -109,6 +120,9 @@ func main() {
 		HotInterval:  cfg.HotInterval,
 		WarmInterval: cfg.WarmInterval,
 		ColdInterval: cfg.ColdInterval,
+		FXFetcher: func(ctx context.Context) (float64, string, error) {
+			return connectors.FetchUSDCNY(ctx, client)
+		},
 	}, logger)
 
 	if cmd == "collect" {
@@ -141,12 +155,13 @@ func main() {
 	}
 
 	verifier := verify.New(store, reg, cfg.VerifyCooldown, cfg.VerifyTimeout)
-	srv := api.NewServer(&appBackend{store: store, verifier: verifier}, cfg.PublicSiteURL, cfg.VerifyRateLimitPerMin)
+	submitter := submit.New(store, connectors.NewDirectClient(15*time.Second), cfg.WarmInterval, cfg.ColdInterval)
+	srv := api.NewServer(&appBackend{store: store, verifier: verifier, submitter: submitter}, cfg.PublicSiteURL, cfg.VerifyRateLimitPerMin)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      15 * time.Second,
+		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

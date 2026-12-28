@@ -6,6 +6,7 @@ import {
   ChevronUp,
   ExternalLink,
   LineChart,
+  PlusCircle,
   RefreshCw,
   Rss,
   Search,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  DEFAULT_USD_CNY,
   fetchOfferHistory,
   fetchAllOffers,
   fetchProducts,
@@ -22,6 +24,8 @@ import {
   fresherTimestamp,
   PLATFORM_LABELS,
   verifyOfferLive,
+  type FeedEvent,
+  type FXInfo,
   type HistoryPoint,
   type Offer,
   type ProductSummary,
@@ -31,9 +35,8 @@ import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclai
 import { PRODUCT_SEO_BY_SLUG, PRODUCT_SEO_LIST } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
 import { DELIVERY_OPTIONS, INITIAL_FILTERS, QuoteFilters } from "./QuoteFilters";
+import { SubmitShopDialog } from "./SubmitShopDialog";
 import { ThemeToggle } from "./ThemeToggle";
-
-const USD_CNY_EST = 7.25;
 
 const DEFAULT_PRODUCTS: ProductSummary[] = [
   { slug: "chatgpt-plus", brand: "OpenAI", display_name: "ChatGPT Plus", subtitle: "官方 $20/月 · 代充、独享成品号、Team 席位与卡密", official_price_usd: 20, official_period: "month", official_url: "https://openai.com/chatgpt/pricing/", sort_order: 10, lowest_price_cny: null, median_price_cny: null, offer_count: 0, in_stock_count: 0, anomaly_count: 0, shop_count: 0, latest_observed_at: null },
@@ -101,6 +104,11 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
   const [verifyMap, setVerifyMap] = useState<Record<number, VerifyState>>({});
   const [expandedOfferId, setExpandedOfferId] = useState<number | null>(null);
   const [jumpOffer, setJumpOffer] = useState<Offer | null>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [fxInfo, setFxInfo] = useState<FXInfo | null>(null);
+  const [totalShops, setTotalShops] = useState<number | null>(null);
+  const [recentEvents, setRecentEvents] = useState<FeedEvent[]>([]);
+  const [reloadTick, setReloadTick] = useState(0);
   const [historyMap, setHistoryMap] = useState<Record<number, HistoryCacheState>>({});
   const [showAllRows, setShowAllRows] = useState<boolean>(false);
   const historyReqRef = useRef<Record<number, number>>({});
@@ -137,6 +145,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
     try {
       const data = await fetchProducts();
       if (data.products.length > 0) setProducts(data.products);
+      if (data.fx && data.fx.usd_cny > 0) setFxInfo(data.fx);
+      if (typeof data.total_shops === "number" && data.total_shops > 0) setTotalShops(data.total_shops);
+      if (Array.isArray(data.recent_events)) setRecentEvents(data.recent_events.slice(0, 4));
     } catch {
       // Preserve SSR default tabs while API is unreachable.
     }
@@ -170,7 +181,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       });
 
     return () => ctrl.abort();
-  }, [activeSlug]);
+  }, [activeSlug, reloadTick]);
 
   useEffect(() => {
     tableScrollRef.current?.scrollTo({ top: 0 });
@@ -301,7 +312,8 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
     }
   };
 
-  const officialCNYRef = (activeProduct?.official_price_usd ?? 0) * USD_CNY_EST;
+  const usdCnyRate = fxInfo?.usd_cny && fxInfo.usd_cny > 0 ? fxInfo.usd_cny : DEFAULT_USD_CNY;
+  const officialCNYRef = (activeProduct?.official_price_usd ?? 0) * usdCnyRate;
 
   const selectBrand = (slug: string) => {
     if (slug !== activeSlug) {
@@ -371,6 +383,72 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
             })}
           </ul>
         </div>
+
+        <div className="pt-rail-bottom">
+          <div className="pt-rail-feed" aria-label="最新价格动态">
+            <div className="pt-rail-heading">
+              <span>最新动态</span>
+              <a className="pt-rail-more" href="/atom.xml" target="_blank" rel="noopener">
+                订阅
+              </a>
+            </div>
+            {recentEvents.length > 0 ? (
+              <ul className="pt-rail-event-list">
+                {recentEvents.map((ev) => (
+                  <li key={ev.history_id}>
+                    <a
+                      href={`/offer/?id=${ev.offer_id}`}
+                      className="pt-rail-event"
+                      title={`${ev.title} · ${ev.shop_name}`}
+                    >
+                      <span className="pt-rail-event-top">
+                        <span className={`pt-rail-event-badge ${ev.event_type === "price_drop" ? "drop" : "restock"}`}>
+                          {ev.event_type === "price_drop" ? "降价" : "补货"}
+                        </span>
+                        <span className="pt-rail-event-prod">{ev.product_name.replace(/\s*\(Gemini\)/i, "")}</span>
+                        <span className="pt-rail-event-price mono">{formatPrice(ev.price, ev.currency)}</span>
+                      </span>
+                      <span className="pt-rail-event-sub">
+                        <span className="pt-rail-event-shop">{ev.shop_name}</span>
+                        <span>{formatRelativeTime(ev.recorded_at)}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="pt-rail-feed-empty">实时监测降价与补货中…</div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="pt-rail-submit-btn"
+            onClick={() => setSubmitOpen(true)}
+            data-umami-event="open_submit_dialog"
+          >
+            <PlusCircle size={15} strokeWidth={1.9} className="pt-rail-submit-icon" aria-hidden="true" />
+            <span className="pt-rail-submit-text">
+              <span className="pt-rail-submit-title">提交店铺 / 补录商品</span>
+              <span className="pt-rail-submit-sub">粘贴公开链接自动验活收录</span>
+            </span>
+          </button>
+
+          <div
+            className="pt-rail-stats"
+            title={
+              fxInfo?.updated_at
+                ? `汇率来源 ${fxInfo.source} · 每日自动同步`
+                : "美元参考汇率（启动后自动同步）"
+            }
+          >
+            <span>
+              收录 <strong className="mono">{totalShops ?? "—"}</strong> 店
+            </span>
+            <span className="pt-fact-sep">·</span>
+            <span className="mono">1$ ≈ ¥{usdCnyRate.toFixed(2)}</span>
+          </div>
+        </div>
       </aside>
 
       <div className="pt-column">
@@ -417,6 +495,15 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                 <span className="pt-live-dot" aria-hidden="true" />
                 在售 <strong className="mono">{totalSpotCount}</strong>
               </span>
+              <button
+                type="button"
+                className="pt-header-link pt-mobile-submit-btn"
+                onClick={() => setSubmitOpen(true)}
+                data-umami-event="open_submit_dialog"
+              >
+                <PlusCircle size={12} strokeWidth={1.9} />
+                补录
+              </button>
               <a className="pt-header-link" href="/atom.xml" target="_blank" rel="noopener">
                 <Rss size={12} strokeWidth={1.8} />
                 Atom
@@ -937,7 +1024,11 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
           <footer className="pt-footer">
             <div className="pt-footer-left">
               <span>
-                价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（汇率按 1 USD ≈ ¥{USD_CNY_EST} 估算）。
+                价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（
+                {fxInfo?.updated_at
+                  ? `实时参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}，自动同步`
+                  : `参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}`}
+                ）。
               </span>
               <nav className="pt-footer-products" aria-label="热门比价专区">
                 {PRODUCT_SEO_LIST.map((p) => (
@@ -953,6 +1044,14 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       </div>
 
       <OutboundDisclaimerDialog offer={jumpOffer} onClose={() => setJumpOffer(null)} />
+      <SubmitShopDialog
+        open={submitOpen}
+        onClose={() => setSubmitOpen(false)}
+        onAdmitted={() => {
+          loadProducts();
+          setReloadTick((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

@@ -269,11 +269,24 @@ func (v yunmaoListing) subscription(prefix string) (RawItem, bool) {
 	return item, true
 }
 
-// ResolveShopByItem resolves a public wzyp.cn or catfk.com /item/{goods_key} link
+// NormalizeShopAPIHost maps known Yunmao/Liandong domains (including pay.ldxp.cn)
+// to their canonical API host and PriceTape platform slug.
+func NormalizeShopAPIHost(host string) (canonicalHost, platform string, ok bool) {
+	switch strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), ".")) {
+	case "wzyp.cn", "www.wzyp.cn", "pay.ldxp.cn", "ldxp.cn":
+		return "wzyp.cn", "liandong", true
+	case "catfk.com", "www.catfk.com":
+		return "catfk.com", "yunmao", true
+	default:
+		return "", "", false
+	}
+}
+
+// ResolveShopByItem resolves a public wzyp.cn (or pay.ldxp.cn) / catfk.com /item/{goods_key} link
 // to its canonical /shop/{token} URL and cleaned shop name via /shopApi/Shop/goodsInfo.
 func ResolveShopByItem(ctx context.Context, client *SafeClient, host, goodsKey string) (shopURL, shopName string, err error) {
-	host = strings.ToLower(strings.TrimSpace(host))
-	if (host != "wzyp.cn" && host != "catfk.com") || !yunmaoKey.MatchString(goodsKey) {
+	canonHost, _, ok := NormalizeShopAPIHost(host)
+	if !ok || !yunmaoKey.MatchString(goodsKey) {
 		return "", "", ErrNonPublicURL
 	}
 	var resp struct {
@@ -288,15 +301,15 @@ func ResolveShopByItem(ctx context.Context, client *SafeClient, host, goodsKey s
 	}
 	headers := map[string]string{
 		"Accept":  "application/json, text/plain, */*",
-		"Referer": "https://" + host + "/item/" + goodsKey,
+		"Referer": "https://" + canonHost + "/item/" + goodsKey,
 	}
-	if err := client.PostJSONWithHeaders(ctx, "https://"+host+"/shopApi/Shop/goodsInfo", map[string]any{"goods_key": goodsKey}, headers, &resp); err != nil {
+	if err := client.PostJSONWithHeaders(ctx, "https://"+canonHost+"/shopApi/Shop/goodsInfo", map[string]any{"goods_key": goodsKey}, headers, &resp); err != nil {
 		return "", "", err
 	}
 	if resp.Code != 1 || !yunmaoKey.MatchString(resp.Data.User.Token) {
 		return "", "", ErrItemNotFound
 	}
-	canonical := "https://" + host + "/shop/" + resp.Data.User.Token
+	canonical := "https://" + canonHost + "/shop/" + resp.Data.User.Token
 	return canonical, cleanShopName(resp.Data.User.Nickname), nil
 }
 

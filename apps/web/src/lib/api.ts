@@ -64,7 +64,55 @@ export interface VerifyResult {
   offer: Offer;
 }
 
-export async function fetchProducts(): Promise<{ generated_at: string; products: ProductSummary[] }> {
+export const DEFAULT_USD_CNY = 7.25;
+
+export interface FXInfo {
+  usd_cny: number;
+  source: string;
+  updated_at: string | null;
+}
+
+export interface FeedEvent {
+  history_id: number;
+  offer_id: number;
+  product_slug: string;
+  product_name: string;
+  shop_name: string;
+  title: string;
+  price: number;
+  currency: string;
+  in_stock: boolean;
+  stock_count: number | null;
+  event_type: string;
+  source_url: string;
+  recorded_at: string;
+}
+
+export interface SubmissionRequest {
+  url: string;
+  platform?: string;
+  name?: string;
+  note?: string;
+}
+
+export interface SubmissionResult {
+  status: "admitted" | "duplicate" | "pending_review" | "rejected";
+  message: string;
+  platform?: string;
+  shop_token?: string;
+  shop_name?: string;
+  canonical_url?: string;
+  matched_offers?: number;
+  in_stock_offers?: number;
+}
+
+export async function fetchProducts(): Promise<{
+  generated_at: string;
+  products: ProductSummary[];
+  fx?: FXInfo;
+  total_shops?: number;
+  recent_events?: FeedEvent[];
+}> {
   const res = await fetch("/api/v1/products", { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -116,7 +164,7 @@ export async function fetchAllOffers(slug: string, signal?: AbortSignal): Promis
 export async function fetchOfferDetail(
   id: number,
   signal?: AbortSignal,
-): Promise<{ offer: Offer; history: HistoryPoint[] } | null> {
+): Promise<{ offer: Offer; history: HistoryPoint[]; fx?: FXInfo } | null> {
   const res = await fetch(`/api/v1/offers/${id}`, {
     headers: { Accept: "application/json" },
     signal,
@@ -144,6 +192,25 @@ export async function verifyOfferLive(id: number): Promise<VerifyResult> {
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+export async function submitShop(req: SubmissionRequest): Promise<SubmissionResult> {
+  const res = await fetch("/api/v1/submissions", {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(req),
+  });
+  const payload = await res.json().catch(() => null);
+  if (res.status === 429) {
+    throw new Error(payload?.error || "提交过于频繁，请稍后再试");
+  }
+  if (!res.ok) {
+    throw new Error(payload?.error || `提交失败（HTTP ${res.status}）`);
+  }
+  return payload as SubmissionResult;
 }
 
 export function formatPrice(price: number | null | undefined, currency = "CNY"): string {

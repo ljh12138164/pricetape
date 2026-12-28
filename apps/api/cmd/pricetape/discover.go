@@ -181,14 +181,8 @@ var (
 )
 
 func sharedPlatformForHost(host string) (string, bool) {
-	switch host {
-	case "wzyp.cn":
-		return "liandong", true
-	case "catfk.com":
-		return "yunmao", true
-	default:
-		return "", false
-	}
+	_, platform, ok := connectors.NormalizeShopAPIHost(host)
+	return platform, ok
 }
 
 type discoveryCollector struct {
@@ -253,26 +247,26 @@ func (c *discoveryCollector) addLink(link string) {
 		return
 	}
 	cleanPath := strings.TrimSuffix(u.Path, "/")
-	if platform, shared := sharedPlatformForHost(host); shared {
+	if canonHost, platform, shared := connectors.NormalizeShopAPIHost(host); shared {
 		if m := sharedShopPath.FindStringSubmatch(cleanPath); m != nil {
-			c.addSharedShop(host, platform, m[1], "")
+			c.addSharedShop(canonHost, platform, m[1], "")
 			return
 		}
 		if m := sharedItemPath.FindStringSubmatch(cleanPath); m != nil {
-			itemKey := host + "/" + m[1]
+			itemKey := canonHost + "/" + m[1]
 			if c.seenItems[itemKey] || c.client == nil {
 				return
 			}
 			c.seenItems[itemKey] = true
 			resolveCtx, cancel := context.WithTimeout(c.ctx, 8*time.Second)
-			shopURL, shopName, err := connectors.ResolveShopByItem(resolveCtx, c.client, host, m[1])
+			shopURL, shopName, err := connectors.ResolveShopByItem(resolveCtx, c.client, canonHost, m[1])
 			cancel()
 			if err != nil {
 				return
 			}
 			if su, err := url.Parse(shopURL); err == nil {
 				if sm := sharedShopPath.FindStringSubmatch(strings.TrimSuffix(su.Path, "/")); sm != nil {
-					c.addSharedShop(host, platform, sm[1], shopName)
+					c.addSharedShop(canonHost, platform, sm[1], shopName)
 				}
 			}
 		}
