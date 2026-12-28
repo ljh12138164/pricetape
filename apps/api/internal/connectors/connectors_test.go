@@ -250,6 +250,54 @@ func TestACGFakaSkipsCategoriesWhenEmbedded(t *testing.T) {
 	}
 }
 
+func TestSafeClientRelayAllowlistAndWAFProtection(t *testing.T) {
+	var relayedTarget, gotSecret string
+	relaySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		relayedTarget = r.URL.Query().Get("target")
+		gotSecret = r.Header.Get("X-Relay-Secret")
+		if relayedTarget == "https://blocked.example/waf" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer relaySrv.Close()
+
+	directHits := 0
+	directSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		directHits++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"direct":true}`))
+	}))
+	defer directSrv.Close()
+
+	tc := NewTestClient(relaySrv.Client())
+	tc.ConfigureRelay(relaySrv.URL, "top-secret", []config.SourceSeed{
+		{Token: "s1", BaseURL: "https://shop.example", Relay: "cf_worker", Enabled: true},
+		{Token: "s2", BaseURL: "https://blocked.example", Relay: "cf_worker", Enabled: true},
+		{Token: "s3", BaseURL: "https://disabled.example", Relay: "cf_worker", Enabled: false},
+	})
+
+	var out map[string]any
+	if err := tc.GetJSON(context.Background(), "https://shop.example/api", &out); err != nil {
+		t.Fatalf("relayed GET failed: %v", err)
+	}
+	if relayedTarget != "https://shop.example/api" || gotSecret != "top-secret" {
+		t.Fatalf("unexpected relay params: target=%q secret=%q", relayedTarget, gotSecret)
+	}
+
+	// Relayed 403 must still immediately trigger ErrWAFOrRateLimited.
+	if err := tc.GetJSON(context.Background(), "https://blocked.example/waf", &out); !errors.Is(err, ErrWAFOrRateLimited) {
+		t.Fatalf("expected ErrWAFOrRateLimited on relayed 403, got %v", err)
+	}
+
+	// Hosts not opted into cf_worker must go direct.
+	if err := tc.GetJSON(context.Background(), directSrv.URL+"/api", &out); err != nil || directHits != 1 {
+		t.Fatalf("expected non-relayed host to go direct: hits=%d err=%v", directHits, err)
+	}
+}
+
 func TestPlatform16688FetchAndVerify(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

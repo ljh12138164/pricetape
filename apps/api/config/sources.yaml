@@ -138,7 +138,8 @@ sources:
     base_url: https://98-xj.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-aitonse
     name: aitonse 订阅铺
     platform: dujiao-next
@@ -215,7 +216,8 @@ sources:
     base_url: https://mfhubs.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-aicc98
     name: AICC数卡商城
     platform: dujiao-next
@@ -243,7 +245,8 @@ sources:
     base_url: https://shop.whh985.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-9981store
     name: 9981store
     platform: dujiao-next
@@ -313,7 +316,8 @@ sources:
     base_url: https://flyai.qzz.io
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-ggb
     name: GGB充值
     platform: dujiao-next
@@ -327,6 +331,7 @@ sources:
     base_url: https://gssyxzz.top
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: dujiao-xckj
     name: 星辰小铺
@@ -426,7 +431,8 @@ sources:
     base_url: https://card.dali2897.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-aikeys
     name: aikeys.fun
     platform: dujiao-next
@@ -482,7 +488,8 @@ sources:
     base_url: https://jzai1688.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: dujiao-kkfaka
     name: kkfaka.xyz
     platform: dujiao-next
@@ -596,14 +603,16 @@ sources:
     base_url: https://zhanghao66.com
     tier: hot
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-aisou
     name: Aisou智充
     platform: acg-faka
     base_url: https://aisou.pro
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-talkai
     name: ai-buy
     platform: acg-faka
@@ -680,6 +689,7 @@ sources:
     base_url: https://yufenggpt.com
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-liuneng
     name: 刘能AI
@@ -757,7 +767,8 @@ sources:
     base_url: https://www.aixiamo.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-aihao66
     name: 阿泽
     platform: acg-faka
@@ -785,7 +796,8 @@ sources:
     base_url: https://shaokai88.vip
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-xmkami
     name: 熊猫卡网
     platform: acg-faka
@@ -799,6 +811,7 @@ sources:
     base_url: https://ycy.baibaicat.site
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-cheggnow
     name: 晴天小店
@@ -806,7 +819,8 @@ sources:
     base_url: https://cool.cheggnow.com
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-prismaishop
     name: Prism会员小铺
     platform: acg-faka
@@ -820,7 +834,8 @@ sources:
     base_url: https://ai-melody.store
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-ai235
     name: AI批发店铺
     platform: acg-faka
@@ -841,7 +856,8 @@ sources:
     base_url: https://ki1.me
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: acg-luxifa
     name: 路西法小铺
     platform: acg-faka
@@ -1223,7 +1239,8 @@ sources:
       - /perplexity
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: schema-openmead
     name: openmead.com
     platform: schema-org
@@ -1253,7 +1270,8 @@ sources:
     base_url: https://upclaude.com/purchase
     tier: warm
     verifiable: true
-    enabled: false # Beijing ECS DNS poisoned
+    relay: cf_worker
+    enabled: true
   - token: schema-getplus
     name: www.getplus.ai
     platform: schema-org
@@ -1288,6 +1306,7 @@ sources:
       - /products/chatgpt-pro-20x-chongzhi
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: schema-zeroai
     name: zeroai.si
@@ -1317,6 +1336,7 @@ sources:
     base_url: https://xingqiaosub.com/
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
 
 
@@ -1544,6 +1564,7 @@ sources:
     base_url: https://aihuatian.top
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-faka.bbanai.site
     name: faka.bbanai.site
@@ -1601,6 +1622,7 @@ sources:
     base_url: https://kw.yaoyao.chat
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-store.tu-zi.com
     name: store.tu-zi.com
@@ -1643,6 +1665,7 @@ sources:
     base_url: https://www.chu10086.com
     tier: warm
     verifiable: true
+    relay: cf_worker
     enabled: true
   - token: acg-faka-www.gptblus.com
     name: www.gptblus.com

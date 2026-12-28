@@ -102,6 +102,7 @@ func main() {
 	}
 
 	client := connectors.NewSafeClient(scheduler.ShopTimeout)
+	client.ConfigureRelay(cfg.CFRelayURL, cfg.CFRelaySecret, cfg.Catalog.Sources)
 	reg := connectors.NewRegistry(client, cfg.Catalog.Sources...)
 	sched := scheduler.New(store, reg, scheduler.Options{
 		TickInterval: cfg.SchedulerTick,

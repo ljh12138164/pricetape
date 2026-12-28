@@ -32,8 +32,10 @@ jobs:
       - name: Typecheck & vet (Turborepo)
         run: pnpm check
 
-      - name: Run unit tests (Turborepo)
-        run: pnpm test
+      - name: Run unit tests (Turborepo + Go race detector)
+        run: |
+          pnpm test
+          (cd apps/api && go test -race ./...)
 
       - name: Build all apps (Turborepo)
         env:
