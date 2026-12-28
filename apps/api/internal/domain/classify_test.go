@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestClassifyProduct(t *testing.T) {
 	cases := []struct {
@@ -205,5 +208,22 @@ func TestEvaluateAnomalies(t *testing.T) {
 	}
 	if !marks[6].IsAnomaly {
 		t.Errorf("offer #6 (< ¥1) should be flagged anomaly")
+	}
+}
+
+func TestSanitizeDescription(t *testing.T) {
+	raw := `<h2 style="color:red"><strong>商品说明：ChatGPT Plus</strong></h2><script>alert(1)</script><style>.x{}</style><p>含账密&nbsp;+&amp;&nbsp;2FA<br/>质保 30 天</p>`
+	got := SanitizeDescription(raw)
+	want := "商品说明：ChatGPT Plus\n\n含账密 +& 2FA\n质保 30 天"
+	if got != want {
+		t.Fatalf("SanitizeDescription got %q, want %q", got, want)
+	}
+	if strings.Contains(got, "alert") || strings.Contains(got, "<") {
+		t.Fatalf("unsafe HTML leaked: %q", got)
+	}
+	long := strings.Repeat("质保", 400)
+	trunc := SanitizeDescription(long)
+	if len([]rune(trunc)) != 600 || !strings.HasSuffix(trunc, "…") {
+		t.Fatalf("expected 600 runes with ellipsis, got %d runes", len([]rune(trunc)))
 	}
 }

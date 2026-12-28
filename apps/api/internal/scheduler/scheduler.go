@@ -280,6 +280,7 @@ func MatchOffers(rawItems []connectors.RawItem) ([]db.UpsertOfferInput, MatchSta
 			Title:         raw.Title,
 			VariantName:   raw.VariantName,
 			CategoryName:  raw.CategoryName,
+			Description:   domain.SanitizeDescription(raw.Description),
 			Price:         raw.Price,
 			Currency:      raw.Currency,
 			StockCount:    raw.StockCount,

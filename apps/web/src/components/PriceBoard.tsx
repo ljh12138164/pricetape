@@ -828,6 +828,11 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                     </span>
                                   ))}
                                 </div>
+                                {offer.description && (
+                                  <div className="pt-offer-desc" title={offer.description}>
+                                    {offer.description}
+                                  </div>
+                                )}
                                 {offer.is_anomaly && offer.anomaly_reason && (
                                   <div className="pt-anomaly-note">{offer.anomaly_reason}</div>
                                 )}
@@ -924,6 +929,12 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                             {isExpanded && (
                               <tr className="pt-history-row">
                                 <td colSpan={7}>
+                                  {offer.description && (
+                                    <div className="pt-inline-desc">
+                                      <span className="pt-inline-desc-label">商品说明</span>
+                                      <p className="pt-inline-desc-body">{offer.description}</p>
+                                    </div>
+                                  )}
                                   <InlineHistoryPanel offer={offer} state={hist} onClose={() => setExpandedOfferId(null)} />
                                 </td>
                               </tr>

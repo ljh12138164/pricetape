@@ -177,6 +177,7 @@ func (m *MemStore) UpsertShopOffers(
 			rec.offer.Title = in.Title
 			rec.offer.VariantName = in.VariantName
 			rec.offer.CategoryName = in.CategoryName
+			rec.offer.Description = in.Description
 			rec.offer.Price = in.Price
 			rec.offer.Currency = in.Currency
 			rec.offer.StockCount = cloneIntPtr(in.StockCount)
@@ -219,6 +220,7 @@ func (m *MemStore) UpsertShopOffers(
 				Title:          in.Title,
 				VariantName:    in.VariantName,
 				CategoryName:   in.CategoryName,
+				Description:    in.Description,
 				Price:          in.Price,
 				Currency:       in.Currency,
 				StockCount:     cloneIntPtr(in.StockCount),

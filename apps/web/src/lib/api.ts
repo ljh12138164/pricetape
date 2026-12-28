@@ -30,6 +30,7 @@ export interface Offer {
   title: string;
   variant_name: string;
   category_name: string;
+  description?: string;
   price: number;
   currency: string;
   stock_count: number | null;

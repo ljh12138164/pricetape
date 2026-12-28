@@ -251,6 +251,7 @@ type UpsertOfferInput struct {
 	Title         string
 	VariantName   string
 	CategoryName  string
+	Description   string
 	Price         float64
 	Currency      string
 	StockCount    *int
@@ -317,17 +318,17 @@ func (s *Store) UpsertShopOffers(
 			err = tx.QueryRow(ctx, `
 				INSERT INTO offers (
 					shop_token, source_key, product_slug, delivery_type, title, variant_name, category_name,
-					price, currency, stock_count, in_stock, auto_delivery, warranty_label, risk_flags,
+					description, price, currency, stock_count, in_stock, auto_delivery, warranty_label, risk_flags,
 					is_anomaly, anomaly_reason,
 					source_url, verify_ref, first_seen_at, last_observed_at, last_changed_at, is_active
 				) VALUES (
 					$1, $2, $3, $4, $5, $6, $7,
-					$8, $9, $10, $11, $12, $13, $14,
-					$15, $16,
-					$17, $18, NOW(), NOW(), NOW(), TRUE
+					$8, $9, $10, $11, $12, $13, $14, $15,
+					$16, $17,
+					$18, $19, NOW(), NOW(), NOW(), TRUE
 				) RETURNING id`,
 				shop.Token, in.SourceKey, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
-				in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+				in.Description, in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
 				quickAnomaly.IsAnomaly, quickAnomaly.Reason,
 				in.SourceURL, in.VerifyRef,
 			).Scan(&newID)
@@ -362,23 +363,24 @@ func (s *Store) UpsertShopOffers(
 				title = $4,
 				variant_name = $5,
 				category_name = $6,
-				price = $7,
-				currency = $8,
-				stock_count = $9,
-				in_stock = $10,
-				auto_delivery = $11,
-				warranty_label = $12,
-				risk_flags = $13,
-				is_anomaly = CASE WHEN $14 THEN TRUE ELSE is_anomaly END,
-				anomaly_reason = CASE WHEN $14 THEN $15 ELSE anomaly_reason END,
-				source_url = $16,
-				verify_ref = $17,
+				description = $7,
+				price = $8,
+				currency = $9,
+				stock_count = $10,
+				in_stock = $11,
+				auto_delivery = $12,
+				warranty_label = $13,
+				risk_flags = $14,
+				is_anomaly = CASE WHEN $15 THEN TRUE ELSE is_anomaly END,
+				anomaly_reason = CASE WHEN $15 THEN $16 ELSE anomaly_reason END,
+				source_url = $17,
+				verify_ref = $18,
 				last_observed_at = NOW(),
-				last_changed_at = CASE WHEN $18 <> '' THEN NOW() ELSE last_changed_at END,
+				last_changed_at = CASE WHEN $19 <> '' THEN NOW() ELSE last_changed_at END,
 				is_active = TRUE
 			WHERE id = $1`,
 			existingID, in.ProductSlug, in.DeliveryType, in.Title, in.VariantName, in.CategoryName,
-			in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
+			in.Description, in.Price, in.Currency, in.StockCount, in.InStock, in.AutoDelivery, in.WarrantyLabel, riskFlags,
 			quickAnomaly.IsAnomaly, quickAnomaly.Reason,
 			in.SourceURL, in.VerifyRef, eventType,
 		)
@@ -724,7 +726,7 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 	query := fmt.Sprintf(`
 		SELECT
 			o.id, o.shop_token, s.name, s.platform, s.tier, s.verifiable,
-			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name,
+			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name, o.description,
 			o.price::double precision, o.currency, o.stock_count, o.in_stock, o.auto_delivery,
 			o.warranty_label, o.risk_flags, o.is_anomaly, o.anomaly_reason,
 			o.source_url, o.verify_ref, s.base_url,
@@ -756,7 +758,7 @@ func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT
 			o.id, o.shop_token, s.name, s.platform, s.tier, s.verifiable,
-			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name,
+			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name, o.description,
 			o.price::double precision, o.currency, o.stock_count, o.in_stock, o.auto_delivery,
 			o.warranty_label, o.risk_flags, o.is_anomaly, o.anomaly_reason,
 			o.source_url, o.verify_ref, s.base_url,
@@ -905,7 +907,7 @@ func scanOffer(row scanner) (domain.Offer, error) {
 	var of domain.Offer
 	err := row.Scan(
 		&of.ID, &of.ShopToken, &of.ShopName, &of.Platform, &of.ShopTier, &of.ShopVerifiable,
-		&of.SourceKey, &of.ProductSlug, &of.DeliveryType, &of.Title, &of.VariantName, &of.CategoryName,
+		&of.SourceKey, &of.ProductSlug, &of.DeliveryType, &of.Title, &of.VariantName, &of.CategoryName, &of.Description,
 		&of.Price, &of.Currency, &of.StockCount, &of.InStock, &of.AutoDelivery,
 		&of.WarrantyLabel, &of.RiskFlags, &of.IsAnomaly, &of.AnomalyReason,
 		&of.SourceURL, &of.VerifyRef, &of.ShopBaseURL,

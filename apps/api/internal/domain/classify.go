@@ -2,10 +2,12 @@ package domain
 
 import (
 	"fmt"
+	"html"
 	"math"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 var excludedKeywords = []string{
@@ -287,4 +289,58 @@ func containsAny(text string, kws ...string) bool {
 		}
 	}
 	return false
+}
+
+var (
+	descScriptStyleRe = regexp.MustCompile(`(?is)<(script|style)\b[^>]*>.*?</(script|style)>`)
+	descBreakTagRe    = regexp.MustCompile(`(?i)</?(?:br|p|div|li|tr|h[1-6]|blockquote)\b[^>]*>`)
+	descAnyTagRe      = regexp.MustCompile(`<[^>]+>`)
+	descMultiSpaceRe  = regexp.MustCompile(`[ \t\f\v]+`)
+)
+
+// SanitizeDescription converts upstream HTML/markdown product descriptions into
+// clean, XSS-safe plain text capped at 600 runes with readable line breaks.
+func SanitizeDescription(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	s = descScriptStyleRe.ReplaceAllString(s, " ")
+	s = descBreakTagRe.ReplaceAllString(s, "\n")
+	s = descAnyTagRe.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	s = strings.ReplaceAll(s, "\u00a0", " ")
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	s = strings.Map(func(r rune) rune {
+		if r == '\n' {
+			return r
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
+
+	rawLines := strings.Split(s, "\n")
+	lines := make([]string, 0, len(rawLines))
+	blankPrev := false
+	for _, line := range rawLines {
+		cleaned := strings.TrimSpace(descMultiSpaceRe.ReplaceAllString(line, " "))
+		if cleaned == "" {
+			if len(lines) > 0 && !blankPrev {
+				lines = append(lines, "")
+				blankPrev = true
+			}
+			continue
+		}
+		lines = append(lines, cleaned)
+		blankPrev = false
+	}
+	out := strings.TrimSpace(strings.Join(lines, "\n"))
+	runes := []rune(out)
+	if len(runes) > 600 {
+		out = strings.TrimSpace(string(runes[:599])) + "…"
+	}
+	return out
 }
