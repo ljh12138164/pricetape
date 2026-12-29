@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_FILTERS, filterOffers, matchesDelivery, minimumCny, offerPeriod, offerSpec } from "../src/lib/offerFilters.ts";
+import { DEFAULT_FILTERS, displayOfferBadges, filterOffers, matchesDelivery, minimumCny, offerPeriod, offerSpec } from "../src/lib/offerFilters.ts";
 
 const now = Date.parse("2026-12-26T12:00:00Z");
 const base = {
@@ -161,4 +161,19 @@ test("freshness uses the latest observation or live verification, including the 
   assert.deepEqual(ids([{}, { last_verified_at: "2026-12-26T11:45:00Z" },
     { last_observed_at: "2026-12-26T11:44:59Z" }, { last_observed_at: "2026-12-26T11:50:00Z" }],
     { minutes: "15" }), [1, 3]);
+});
+
+test("displayOfferBadges deduplicates negative warranties and redundant shared risk tags", () => {
+  assert.deepEqual(
+    displayOfferBadges({ delivery_type: "team_seat", warranty_label: "仅首登", risk_flags: ["无售后", "仅首登", "售出不退"] }),
+    { warranty: null, risks: ["仅首登", "无售后", "售出不退"] },
+  );
+  assert.deepEqual(
+    displayOfferBadges({ delivery_type: "finished_account", warranty_label: "无质保", risk_flags: ["无质保", "无售后"] }),
+    { warranty: null, risks: ["无质保", "无售后"] },
+  );
+  assert.deepEqual(
+    displayOfferBadges({ delivery_type: "shared_pool", warranty_label: "7天质保", risk_flags: ["共享", "售出不退"] }),
+    { warranty: "7天质保", risks: ["售出不退"] },
+  );
 });
