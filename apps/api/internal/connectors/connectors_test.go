@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -599,5 +600,61 @@ func TestDujiaoCategoriesOnlyWhenMissing(t *testing.T) {
 		} else if !errors.Is(err, ErrWAFOrRateLimited) || calls.Load() != 1 || len(items) != 0 {
 			t.Fatalf("did not stop on 429: calls=%d items=%d err=%v", calls.Load(), len(items), err)
 		}
+	}
+}
+
+func TestDujiaoNextUsesFullContentDescription(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/public/config":
+			io.WriteString(w, `{"data":{"currency":"CNY"}}`)
+		case "/api/v1/public/products":
+			io.WriteString(w, `{"data":[{"id":1,"slug":"gpt-plus","title":{"zh-CN":"ChatGPT Plus 月卡"},"description":{"zh-CN":"简短摘要"},"content":{"zh-CN":"<h3>详细说明</h3><p>完整发货格式与售后规则</p>"},"price_amount":99,"is_sold_out":false,"category":{"name":{"zh-CN":"OpenAI"}}}]}`)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewDujiaoNext(NewTestClient(srv.Client()))
+	_, items, err := c.FetchShop(context.Background(), srv.URL)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("FetchShop failed: len=%d err=%v", len(items), err)
+	}
+	if !strings.Contains(items[0].Description, "完整发货格式与售后规则") || !strings.Contains(items[0].Description, "简短摘要") {
+		t.Fatalf("expected combined full content and summary, got %q", items[0].Description)
+	}
+}
+
+func TestACGFakaEnrichesMatchedDescriptionsOnly(t *testing.T) {
+	var detailIDs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/user/api/index/commodity":
+			io.WriteString(w, `{"code":200,"data":[
+				{"id":10,"name":"ChatGPT Plus 独享成品号","price":88,"status":1,"hide":0,"stock":5},
+				{"id":11,"name":"Netflix 4K 拼车","price":15,"status":1,"hide":0,"stock":5}
+			]}`)
+		case "/user/api/index/commodityDetail":
+			id := r.URL.Query().Get("commodityId")
+			detailIDs = append(detailIDs, id)
+			io.WriteString(w, `{"code":200,"data":{"id":10,"description":"<p>完整质保30天与使用说明</p>"}}`)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewACGFaka(NewTestClient(srv.Client()))
+	_, items, err := c.FetchShop(context.Background(), srv.URL)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("FetchShop failed: len=%d err=%v", len(items), err)
+	}
+	if len(detailIDs) != 1 || detailIDs[0] != "10" {
+		t.Fatalf("expected commodityDetail only for matched AI item 10, got %v", detailIDs)
+	}
+	if !strings.Contains(items[0].Description, "完整质保30天与使用说明") {
+		t.Fatalf("expected enriched description on item 0, got %q", items[0].Description)
+	}
+	if items[1].Description != "" {
+		t.Fatalf("expected unrelated item 1 description to remain empty, got %q", items[1].Description)
 	}
 }

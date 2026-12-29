@@ -251,13 +251,13 @@ export function SubmitShopDialog({ open, onClose, onAdmitted }: SubmitShopDialog
               </button>
               <button
                 type="submit"
-                className="pt-btn pt-btn-primary"
+                className="pt-btn primary"
                 disabled={submitting || !confirmed || !url.trim()}
                 data-umami-event="submit_shop"
               >
                 {submitting ? (
                   <>
-                    <Loader2 size={13} className="pt-spin" />
+                    <Loader2 size={13} className="spin" />
                     <span>实时验活中...</span>
                   </>
                 ) : (

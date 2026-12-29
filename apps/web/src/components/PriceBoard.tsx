@@ -1,9 +1,8 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 import {
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   ExternalLink,
   LineChart,
   PlusCircle,
@@ -34,6 +33,7 @@ import { displayOfferBadges, filterOffers, matchesDelivery, minimumCny } from ".
 import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclaimer";
 import { PRODUCT_SEO_BY_SLUG, PRODUCT_SEO_LIST } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
+import { OfferDetailDialog } from "./OfferDetailDialog";
 import { DELIVERY_OPTIONS, INITIAL_FILTERS, QuoteFilters } from "./QuoteFilters";
 import { SubmitShopDialog } from "./SubmitShopDialog";
 import { ThemeToggle } from "./ThemeToggle";
@@ -67,13 +67,13 @@ const EVENT_LABELS: Record<string, string> = {
   observed: "例行更新",
 };
 
-interface VerifyState {
+export interface VerifyState {
   loading: boolean;
   ok?: boolean;
   message?: string;
 }
 
-interface HistoryCacheState {
+export interface HistoryCacheState {
   loading: boolean;
   error?: string;
   points: HistoryPoint[];
@@ -102,7 +102,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
   const [timeTick, setTimeTick] = useState(0);
 
   const [verifyMap, setVerifyMap] = useState<Record<number, VerifyState>>({});
-  const [expandedOfferId, setExpandedOfferId] = useState<number | null>(null);
+  const [detailOfferId, setDetailOfferId] = useState<number | null>(null);
   const [jumpOffer, setJumpOffer] = useState<Offer | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [fxInfo, setFxInfo] = useState<FXInfo | null>(null);
@@ -165,7 +165,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       setLoadingOffers(true);
     }
     setErrorMsg("");
-    setExpandedOfferId(null);
+    setDetailOfferId(null);
     setShowAllRows(false);
 
     fetchAllOffers(activeSlug, ctrl.signal)
@@ -193,14 +193,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
     return () => window.clearInterval(timer);
   }, [filters.minutes]);
 
-  useEffect(() => {
-    if (expandedOfferId == null || jumpOffer != null) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setExpandedOfferId(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [expandedOfferId, jumpOffer]);
+  const detailOffer = useMemo(
+    () => (detailOfferId != null ? rawOffers.find((o) => o.id === detailOfferId) ?? null : null),
+    [rawOffers, detailOfferId],
+  );
 
   const directLowestCNY = useMemo(
     () => minimumCny(rawOffers.filter((o) => o.delivery_type === "direct_recharge")),
@@ -278,12 +274,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
     }
   };
 
-  const toggleHistory = async (offer: Offer) => {
-    if (expandedOfferId === offer.id) {
-      setExpandedOfferId(null);
-      return;
-    }
-    setExpandedOfferId(offer.id);
+  const openOfferDetail = async (offer: Offer) => {
+    setDetailOfferId(offer.id);
+    if (historyMap[offer.id] && !historyMap[offer.id].error) return;
     const reqId = (historyReqRef.current[offer.id] || 0) + 1;
     historyReqRef.current[offer.id] = reqId;
     setHistoryMap((prev) => ({
@@ -747,8 +740,6 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                         const rank = idx + 1;
                         const isTopDeal = sort === "price_asc" && offer.in_stock && !offer.is_anomaly && rank <= 3;
                         const vs = verifyMap[offer.id];
-                        const isExpanded = expandedOfferId === offer.id;
-                        const hist = historyMap[offer.id];
                         const freshIso = fresherTimestamp(offer);
                         const deltaPct =
                           offer.currency === "CNY" && officialCNYRef > 0
@@ -759,10 +750,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                         const outboundHref = parseOutboundTarget(offer.source_url).href;
 
                         return (
-                          <Fragment key={offer.id}>
-                            <tr
-                              className={`pt-row ${offer.is_anomaly ? "anomaly" : ""} ${isExpanded ? "expanded" : ""}`}
-                            >
+                          <tr
+                            key={offer.id}
+                            className={`pt-row ${offer.is_anomaly ? "anomaly" : ""}`}
+                          >
                               <td className="pt-rank-cell">
                                 {isTopDeal ? (
                                   <span className={`pt-rank-badge mono r${rank}`}>{rank}</span>
@@ -796,7 +787,16 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
 
                               <td>
                                 <div className="pt-title-main">
-                                  <a className="pt-title-link" href={`/offer/?id=${offer.id}`} rel="nofollow">
+                                  <a
+                                    className="pt-title-link"
+                                    href={`/offer/?id=${offer.id}`}
+                                    rel="nofollow"
+                                    onClick={(e) => {
+                                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                                      e.preventDefault();
+                                      openOfferDetail(offer);
+                                    }}
+                                  >
                                     {offer.title}
                                     {offer.variant_name && (
                                       <span className="pt-variant-sep"> · {offer.variant_name}</span>
@@ -899,16 +899,14 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
 
                                   <button
                                     type="button"
-                                    className={`pt-btn ${isExpanded ? "active" : ""}`}
-                                    onClick={() => toggleHistory(offer)}
+                                    className="pt-btn"
+                                    onClick={() => openOfferDetail(offer)}
                                     data-umami-event="view_history"
                                     data-umami-event-product={offer.product_slug}
-                                    aria-expanded={isExpanded}
                                     title="查看商品说明与近 30 天价格走势"
                                   >
                                     <LineChart size={11} />
                                     详情
-                                    {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                                   </button>
                                 </div>
 
@@ -917,21 +915,6 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                 )}
                               </td>
                             </tr>
-
-                            {isExpanded && (
-                              <tr className="pt-history-row">
-                                <td colSpan={7}>
-                                  {offer.description && (
-                                    <div className="pt-inline-desc">
-                                      <span className="pt-inline-desc-label">商品说明</span>
-                                      <p className="pt-inline-desc-body">{offer.description}</p>
-                                    </div>
-                                  )}
-                                  <InlineHistoryPanel offer={offer} state={hist} onClose={() => setExpandedOfferId(null)} />
-                                </td>
-                              </tr>
-                            )}
-                          </Fragment>
                         );
                       })}
                     </tbody>
@@ -1037,6 +1020,18 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
         </main>
       </div>
 
+      <OfferDetailDialog
+        offer={detailOffer}
+        officialCnyRef={officialCNYRef}
+        verifyState={detailOffer ? verifyMap[detailOffer.id] : undefined}
+        historyState={detailOffer ? historyMap[detailOffer.id] : undefined}
+        onVerify={handleVerify}
+        onJump={(o) => {
+          setDetailOfferId(null);
+          setJumpOffer(o);
+        }}
+        onClose={() => setDetailOfferId(null)}
+      />
       <OutboundDisclaimerDialog offer={jumpOffer} onClose={() => setJumpOffer(null)} />
       <SubmitShopDialog
         open={submitOpen}
@@ -1050,19 +1045,25 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
   );
 }
 
-function InlineHistoryPanel({
+export function InlineHistoryPanel({
   offer,
   state,
   onClose,
+  compact = false,
 }: {
   offer: Offer;
   state?: HistoryCacheState;
   onClose: () => void;
+  compact?: boolean;
 }) {
   if (!state || state.loading) {
     return (
       <SkeletonTheme baseColor="var(--skel-base)" highlightColor="var(--skel-highlight)" duration={1.4}>
-        <div className="pt-history-panel" aria-busy="true" aria-label="正在加载近 30 天价格记录">
+        <div
+          className={`pt-history-panel ${compact ? "compact" : ""}`}
+          aria-busy="true"
+          aria-label="正在加载近 30 天价格记录"
+        >
           <div className="pt-history-chart">
             <div className="pt-history-head">
               <Skeleton width={120} height={13} />
@@ -1089,11 +1090,13 @@ function InlineHistoryPanel({
 
   if (state.error) {
     return (
-      <div className="pt-history-panel">
+      <div className={`pt-history-panel ${compact ? "compact" : ""}`}>
         <div style={{ fontSize: 12, color: "var(--warn)" }}>没加载出近 30 天记录：{state.error}</div>
-        <div style={{ textAlign: "right" }}>
-          <button type="button" className="pt-btn" onClick={onClose}>收起</button>
-        </div>
+        {!compact && (
+          <div style={{ textAlign: "right" }}>
+            <button type="button" className="pt-btn" onClick={onClose}>收起</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -1101,11 +1104,13 @@ function InlineHistoryPanel({
   const points = state.points;
   if (points.length === 0) {
     return (
-      <div className="pt-history-panel">
+      <div className={`pt-history-panel ${compact ? "compact" : ""}`}>
         <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>近 30 天价格没变过。</div>
-        <div style={{ textAlign: "right" }}>
-          <button type="button" className="pt-btn" onClick={onClose}>收起</button>
-        </div>
+        {!compact && (
+          <div style={{ textAlign: "right" }}>
+            <button type="button" className="pt-btn" onClick={onClose}>收起</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -1124,7 +1129,7 @@ function InlineHistoryPanel({
   });
 
   return (
-    <div className="pt-history-panel">
+    <div className={`pt-history-panel ${compact ? "compact" : ""}`}>
       <div className="pt-history-chart">
         <div className="pt-history-head">
           <strong>近 30 天价格变化 · {offer.shop_name}</strong>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink, ShieldAlert, X } from "lucide-react";
 import { formatPrice, type Offer } from "../lib/api";
 import { parseOutboundTarget, skipJumpDisclaimerToday } from "../lib/jumpDisclaimer";
+import { displayOfferBadges } from "../lib/offerFilters";
 
 interface OutboundDisclaimerDialogProps {
   offer: Offer | null;
@@ -24,6 +25,7 @@ export function OutboundDisclaimerDialog({ offer, onClose }: OutboundDisclaimerD
   }, [offer]);
 
   const target = offer ? parseOutboundTarget(offer.source_url) : { href: "", host: "" };
+  const badges = offer ? displayOfferBadges(offer) : { warranty: null, risks: [] };
 
   const handleConfirm = () => {
     if (skipToday) skipJumpDisclaimerToday();
@@ -84,9 +86,9 @@ export function OutboundDisclaimerDialog({ offer, onClose }: OutboundDisclaimerD
             <div className="pt-dialog-meta">
               <span className="pt-dialog-price mono">{formatPrice(offer.price, offer.currency)}</span>
               <span className="pt-tag">{offer.delivery_label}</span>
-              {offer.warranty_label && <span className="pt-tag">{offer.warranty_label}</span>}
+              {badges.warranty && <span className="pt-tag">{badges.warranty}</span>}
               {offer.is_anomaly && <span className="pt-tag warn">异常价</span>}
-              {(offer.risk_flags ?? []).map((flag) => (
+              {badges.risks.map((flag) => (
                 <span key={flag} className="pt-tag warn">
                   {flag}
                 </span>
