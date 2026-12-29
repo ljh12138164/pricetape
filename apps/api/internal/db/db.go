@@ -363,7 +363,7 @@ func (s *Store) UpsertShopOffers(
 				title = $4,
 				variant_name = $5,
 				category_name = $6,
-				description = $7,
+				description = CASE WHEN $7 <> '' THEN $7 ELSE description END,
 				price = $8,
 				currency = $9,
 				stock_count = $10,

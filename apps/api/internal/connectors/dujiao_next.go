@@ -61,6 +61,7 @@ type dujiaoProduct struct {
 	Slug                  string          `json:"slug"`
 	Title                 json.RawMessage `json:"title"`
 	Description           json.RawMessage `json:"description"`
+	Content               json.RawMessage `json:"content"`
 	PriceAmount           flexFloat       `json:"price_amount"`
 	FulfillmentType       string          `json:"fulfillment_type"`
 	AutoStockAvailable    *int            `json:"auto_stock_available"`
@@ -200,7 +201,18 @@ func (d *DujiaoNext) expandProduct(origin, currency string, categories map[int]s
 	if catName == "" && categories != nil {
 		catName = categories[p.CategoryID]
 	}
-	desc := localizedText(p.Description)
+	summary := localizedText(p.Description)
+	content := localizedText(p.Content)
+	desc := summary
+	if content != "" {
+		desc = content
+		if summary != "" {
+			prefix := string([]rune(summary)[:min(20, len([]rune(summary)))])
+			if prefix != "" && !strings.Contains(content, prefix) {
+				desc = summary + "\n\n" + content
+			}
+		}
+	}
 	prodURL := fmt.Sprintf("%s/products/%s", origin, url.PathEscape(slug))
 	autoDelivery := strings.EqualFold(p.FulfillmentType, "auto")
 

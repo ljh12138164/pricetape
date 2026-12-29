@@ -293,13 +293,13 @@ func containsAny(text string, kws ...string) bool {
 
 var (
 	descScriptStyleRe = regexp.MustCompile(`(?is)<(script|style)\b[^>]*>.*?</(script|style)>`)
-	descBreakTagRe    = regexp.MustCompile(`(?i)</?(?:br|p|div|li|tr|h[1-6]|blockquote)\b[^>]*>`)
+	descBreakTagRe    = regexp.MustCompile(`(?i)(?:<br\s*/?>|</(?:p|div|li|tr|h[1-6]|blockquote)\s*>)`)
 	descAnyTagRe      = regexp.MustCompile(`<[^>]+>`)
 	descMultiSpaceRe  = regexp.MustCompile(`[ \t\f\v]+`)
 )
 
 // SanitizeDescription converts upstream HTML/markdown product descriptions into
-// clean, XSS-safe plain text capped at 600 runes with readable line breaks.
+// clean, XSS-safe plain text capped at 4000 runes with compact line breaks.
 func SanitizeDescription(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -339,8 +339,8 @@ func SanitizeDescription(raw string) string {
 	}
 	out := strings.TrimSpace(strings.Join(lines, "\n"))
 	runes := []rune(out)
-	if len(runes) > 600 {
-		out = strings.TrimSpace(string(runes[:599])) + "…"
+	if len(runes) > 4000 {
+		out = strings.TrimSpace(string(runes[:3999])) + "…"
 	}
 	return out
 }

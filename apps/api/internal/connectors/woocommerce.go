@@ -23,6 +23,7 @@ type wooProduct struct {
 	ID               int    `json:"id"`
 	Name             string `json:"name"`
 	Permalink        string `json:"permalink"`
+	Description      string `json:"description"`
 	ShortDescription string `json:"short_description"`
 	IsInStock        bool   `json:"is_in_stock"`
 	Prices           struct {
@@ -108,13 +109,17 @@ func wooToRawItem(origin string, p wooProduct) (RawItem, bool) {
 	if link == "" {
 		link = fmt.Sprintf("%s/?p=%d", origin, p.ID)
 	}
+	desc := strings.TrimSpace(p.Description)
+	if desc == "" {
+		desc = strings.TrimSpace(p.ShortDescription)
+	}
 	idStr := strconv.Itoa(p.ID)
 	return RawItem{
 		SourceKey:    "woo:" + idStr,
 		VerifyRef:    idStr,
 		Title:        name,
 		CategoryName: cat,
-		Description:  strings.TrimSpace(p.ShortDescription),
+		Description:  desc,
 		Price:        price,
 		Currency:     normalizeCurrency(p.Prices.CurrencyCode),
 		InStock:      p.IsInStock,

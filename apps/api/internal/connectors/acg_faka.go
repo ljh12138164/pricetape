@@ -3,9 +3,13 @@ package connectors
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
+
+	"pricetape/internal/domain"
 )
 
 type ACGFaka struct {
@@ -52,6 +56,12 @@ type acgCommodityResp struct {
 	Data []acgCommodity `json:"data"`
 }
 
+type acgCommodityDetailResp struct {
+	Code int          `json:"code"`
+	Msg  string       `json:"msg"`
+	Data acgCommodity `json:"data"`
+}
+
 func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawItem, error) {
 	u, err := a.client.ValidateURL(baseURL)
 	if err != nil {
@@ -95,11 +105,54 @@ func (a *ACGFaka) FetchShop(ctx context.Context, baseURL string) (string, []RawI
 	}
 
 	items := make([]RawItem, 0, len(resp.Data))
+	needsDetail := make([]int, 0, 16)
 	for _, c := range resp.Data {
 		if c.ID <= 0 || c.Status != 1 || c.Hide == 1 || strings.TrimSpace(c.Name) == "" {
 			continue
 		}
-		items = append(items, acgToRawItem(origin, categories, c))
+		it := acgToRawItem(origin, categories, c)
+		idx := len(items)
+		items = append(items, it)
+		if strings.TrimSpace(c.Description) == "" && domain.ClassifyProduct(it.Title, it.VariantName, it.CategoryName) != "" {
+			needsDetail = append(needsDetail, idx)
+		}
+	}
+
+	// Many ACG-Faka instances omit `description` from the list endpoint; enrich matched AI items gently.
+	const maxDetailEnrich = 15
+	enriched := 0
+	for _, idx := range needsDetail {
+		if enriched >= maxDetailEnrich || ctx.Err() != nil {
+			break
+		}
+		if enriched > 0 {
+			select {
+			case <-ctx.Done():
+				return "", items, nil
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		detCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+		var detResp acgCommodityDetailResp
+		err := a.client.GetJSON(detCtx, origin+"/user/api/index/commodityDetail?commodityId="+items[idx].VerifyRef, &detResp)
+		cancel()
+		if err != nil {
+			if errors.Is(err, ErrWAFOrRateLimited) || errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+				break
+			}
+			enriched++
+			continue
+		}
+		enriched++
+		if detResp.Code == 200 {
+			if fullDesc := strings.TrimSpace(detResp.Data.Description); fullDesc != "" {
+				if existing := strings.TrimSpace(items[idx].Description); existing != "" {
+					items[idx].Description = fullDesc + "\n" + existing
+				} else {
+					items[idx].Description = fullDesc
+				}
+			}
+		}
 	}
 	// Return empty shopName so curated seed display names in sources.yaml are preserved.
 	return "", items, nil
