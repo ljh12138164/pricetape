@@ -102,6 +102,36 @@ function warrantyStatus(offer: Offer) {
   return label ? "covered" : "unknown";
 }
 
+const WARN_WARRANTIES = new Set(["仅首登", "无质保"]);
+
+export function displayOfferBadges(
+  offer: Pick<Offer, "delivery_type" | "warranty_label" | "risk_flags">,
+): { warranty: string | null; risks: string[] } {
+  const seen = new Set<string>();
+  const risks: string[] = [];
+  let warranty: string | null = null;
+
+  const w = offer.warranty_label?.trim() || "";
+  if (w) {
+    seen.add(w);
+    if (WARN_WARRANTIES.has(w)) {
+      risks.push(w);
+    } else {
+      warranty = w;
+    }
+  }
+
+  for (const raw of offer.risk_flags ?? []) {
+    const flag = raw.trim();
+    if (!flag || seen.has(flag)) continue;
+    if (flag === "共享" && offer.delivery_type === "shared_pool") continue;
+    seen.add(flag);
+    risks.push(flag);
+  }
+
+  return { warranty, risks };
+}
+
 export function filterOffers(rows: Offer[], f: OfferFilters, now = Date.now()) {
   if (priceRangeError(f) || invalidMinStock(f.minStock)) return [];
   const minStock = Number(f.minStock);

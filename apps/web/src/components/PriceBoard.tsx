@@ -30,7 +30,7 @@ import {
   type Offer,
   type ProductSummary,
 } from "../lib/api";
-import { filterOffers, matchesDelivery, minimumCny } from "../lib/offerFilters";
+import { displayOfferBadges, filterOffers, matchesDelivery, minimumCny } from "../lib/offerFilters";
 import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclaimer";
 import { PRODUCT_SEO_BY_SLUG, PRODUCT_SEO_LIST } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
@@ -147,7 +147,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       if (data.products.length > 0) setProducts(data.products);
       if (data.fx && data.fx.usd_cny > 0) setFxInfo(data.fx);
       if (typeof data.total_shops === "number" && data.total_shops > 0) setTotalShops(data.total_shops);
-      if (Array.isArray(data.recent_events)) setRecentEvents(data.recent_events.slice(0, 4));
+      if (Array.isArray(data.recent_events)) setRecentEvents(data.recent_events.slice(0, 3));
     } catch {
       // Preserve SSR default tabs while API is unreachable.
     }
@@ -410,7 +410,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                       </span>
                       <span className="pt-rail-event-sub">
                         <span className="pt-rail-event-shop">{ev.shop_name}</span>
-                        <span>{formatRelativeTime(ev.recorded_at)}</span>
+                        <span className="pt-rail-event-time">{formatRelativeTime(ev.recorded_at)}</span>
                       </span>
                     </a>
                   </li>
@@ -427,11 +427,8 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
             onClick={() => setSubmitOpen(true)}
             data-umami-event="open_submit_dialog"
           >
-            <PlusCircle size={15} strokeWidth={1.9} className="pt-rail-submit-icon" aria-hidden="true" />
-            <span className="pt-rail-submit-text">
-              <span className="pt-rail-submit-title">提交店铺 / 补录商品</span>
-              <span className="pt-rail-submit-sub">粘贴公开链接自动验活收录</span>
-            </span>
+            <PlusCircle size={14} strokeWidth={1.9} className="pt-rail-submit-icon" aria-hidden="true" />
+            <span className="pt-rail-submit-title">提交店铺 / 补录</span>
           </button>
 
           <div
@@ -482,12 +479,6 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                   <X size={13} />
                 </button>
               )}
-            </div>
-
-            <div className="pt-header-facts">
-              <span>每 5–15 分钟更新</span>
-              <span className="pt-fact-sep">·</span>
-              <span>下单前可实时查库存</span>
             </div>
 
             <div className="pt-header-right">
@@ -645,16 +636,16 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                   );
                 })}
               </div>
-              <div className="pt-result-meta">
-                <span aria-live="polite" aria-atomic="true">
-                  共 <strong className="tabular">{visibleOffers.length}</strong> 条
-                </span>
-                {hasActiveFilters && (
+              {hasActiveFilters && (
+                <div className="pt-result-meta">
+                  <span aria-live="polite" aria-atomic="true">
+                    共 <strong className="tabular">{visibleOffers.length}</strong> 条
+                  </span>
                   <button type="button" className="pt-reset-link" onClick={resetFilters}>
                     重置筛选
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             <QuoteFilters offers={rawOffers} filters={filters} onChange={updateFilters} anomalyCount={anomalyCount} />
@@ -764,7 +755,8 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                             ? Math.round(((offer.price - officialCNYRef) / officialCNYRef) * 100)
                             : null;
                         const isDirect = offer.delivery_type === "direct_recharge";
-                      const outboundHref = parseOutboundTarget(offer.source_url).href;
+                        const badges = displayOfferBadges(offer);
+                        const outboundHref = parseOutboundTarget(offer.source_url).href;
 
                         return (
                           <Fragment key={offer.id}>
@@ -821,18 +813,18 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                       自动发货
                                     </span>
                                   )}
-                                  {offer.warranty_label && <span className="pt-tag">{offer.warranty_label}</span>}
-                                  {(offer.risk_flags ?? []).map((flag) => (
+                                  {badges.warranty && <span className="pt-tag">{badges.warranty}</span>}
+                                  {badges.risks.slice(0, 2).map((flag) => (
                                     <span key={flag} className="pt-tag warn">
                                       {flag}
                                     </span>
                                   ))}
+                                  {badges.risks.length > 2 && (
+                                    <span className="pt-tag warn" title={badges.risks.slice(2).join(" · ")}>
+                                      +{badges.risks.length - 2}
+                                    </span>
+                                  )}
                                 </div>
-                                {offer.description && (
-                                  <div className="pt-offer-desc" title={offer.description}>
-                                    {offer.description}
-                                  </div>
-                                )}
                                 {offer.is_anomaly && offer.anomaly_reason && (
                                   <div className="pt-anomaly-note">{offer.anomaly_reason}</div>
                                 )}
@@ -912,10 +904,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                     data-umami-event="view_history"
                                     data-umami-event-product={offer.product_slug}
                                     aria-expanded={isExpanded}
-                                    title="查看近 30 天价格和库存变化"
+                                    title="查看商品说明与近 30 天价格走势"
                                   >
                                     <LineChart size={11} />
-                                    走势
+                                    详情
                                     {isExpanded ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
                                   </button>
                                 </div>
@@ -964,12 +956,9 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
               <span>{activeProduct.display_name} 价格口径与常见问题</span>
               <span className="pt-guide-summary-meta">
                 {activeProduct.latest_observed_at && (
-                  <span>
-                    数据核查：
-                    <time dateTime={activeProduct.latest_observed_at}>
-                      {activeProduct.latest_observed_at.slice(0, 10)}
-                    </time>
-                  </span>
+                  <time dateTime={activeProduct.latest_observed_at}>
+                    {activeProduct.latest_observed_at.slice(0, 10)}
+                  </time>
                 )}
                 <ChevronDown size={13} aria-hidden="true" className="pt-guide-chev" />
               </span>
@@ -1034,13 +1023,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
 
           <footer className="pt-footer">
             <div className="pt-footer-left">
-              <span>
-                价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（
-                {fxInfo?.updated_at
-                  ? `实时参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}，自动同步`
-                  : `参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}`}
-                ）。
-              </span>
+              <span>第三方公开报价，不经手交易，实价以原店为准。</span>
               <nav className="pt-footer-products" aria-label="热门比价专区">
                 {PRODUCT_SEO_LIST.map((p) => (
                   <a key={p.slug} href={`/products/${p.slug}/`}>

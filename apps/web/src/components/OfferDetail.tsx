@@ -24,6 +24,7 @@ import {
   type Offer,
 } from "../lib/api";
 import { isJumpDisclaimerSkipped, parseOutboundTarget } from "../lib/jumpDisclaimer";
+import { displayOfferBadges } from "../lib/offerFilters";
 import { PRODUCT_SEO_BY_SLUG } from "../lib/productSeo";
 import { OutboundDisclaimerDialog } from "./OutboundDisclaimerDialog";
 import { ThemeToggle } from "./ThemeToggle";
@@ -129,6 +130,7 @@ export function OfferDetail() {
 
   const outboundHref = offer ? parseOutboundTarget(offer.source_url).href : "";
   const outboundHost = offer ? parseOutboundTarget(offer.source_url).host : "";
+  const badges = offer ? displayOfferBadges(offer) : { warranty: null, risks: [] };
 
   return (
     <div className="pt-detail-page">
@@ -310,9 +312,9 @@ export function OfferDetail() {
                         自动发货
                       </span>
                     )}
-                    {offer.warranty_label && <span className="pt-tag">{offer.warranty_label}</span>}
+                    {badges.warranty && <span className="pt-tag">{badges.warranty}</span>}
                     {offer.is_anomaly && <span className="pt-tag warn">异常价</span>}
-                    {(offer.risk_flags ?? []).map((flag) => (
+                    {badges.risks.map((flag) => (
                       <span key={flag} className="pt-tag warn">
                         {flag}
                       </span>
@@ -478,11 +480,7 @@ export function OfferDetail() {
 
         <footer className="pt-footer" style={{ marginTop: 8 }}>
           <div>
-            价格自动抓取自第三方店铺，不经手交易，下单前请以原店实价为准（
-            {fxInfo?.updated_at
-              ? `实时参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}，自动同步`
-              : `参考汇率 1 USD ≈ ¥${usdCnyRate.toFixed(2)}`}
-            ）。
+            第三方公开报价，不经手交易，实价以原店为准 · 参考汇率 1 USD ≈ ¥{usdCnyRate.toFixed(2)}
           </div>
           <div className="mono">price.ljhboard.cn</div>
         </footer>
