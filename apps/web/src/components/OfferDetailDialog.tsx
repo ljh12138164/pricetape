@@ -122,7 +122,8 @@ export function OfferDetailDialog({
             </button>
           </div>
 
-          <div className="pt-offer-dialog-summary">
+          <div className="pt-offer-dialog-body">
+            <div className="pt-offer-dialog-summary">
             <div className="pt-offer-dialog-price-row">
               <span className="pt-offer-dialog-price mono">
                 {formatPrice(offer.price, offer.currency)}
@@ -187,14 +188,15 @@ export function OfferDetailDialog({
             <InlineHistoryPanel offer={offer} state={historyState} onClose={onClose} compact />
           </div>
 
-          {verifyState?.message && (
-            <div
-              className={`pt-verify-msg ${verifyState.ok ? "ok" : "warn"}`}
-              style={{ marginLeft: 0, textAlign: "left", maxWidth: "none" }}
-            >
-              {verifyState.message}
-            </div>
-          )}
+            {verifyState?.message && (
+              <div
+                className={`pt-verify-msg ${verifyState.ok ? "ok" : "warn"}`}
+                style={{ marginLeft: 0, textAlign: "left", maxWidth: "none" }}
+              >
+                {verifyState.message}
+              </div>
+            )}
+          </div>
 
           <div className="pt-dialog-foot">
             <div className="pt-offer-dialog-foot-left">
