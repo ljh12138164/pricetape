@@ -482,6 +482,7 @@ export function OfferDetail() {
           <div>
             第三方公开报价，不经手交易，实价以原店为准 · 参考汇率 1 USD ≈ ¥{usdCnyRate.toFixed(2)}
           </div>
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026067260号-1</a>
           <div className="mono">price.ljhboard.cn</div>
         </footer>
       </main>
