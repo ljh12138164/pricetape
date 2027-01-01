@@ -1016,6 +1016,7 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
               </nav>
             </div>
             <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026067260号-1</a>
+            <a href="https://beian.mps.gov.cn/#/query/webSearch?code=33010202006610" target="_blank" rel="noopener noreferrer">浙公网安备33010202006610号</a>
             <div className="mono">price.ljhboard.cn</div>
           </footer>
         </main>
