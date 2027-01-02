@@ -46,6 +46,8 @@ func (s *Server) handleMarkdownHome(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(&b, "- 更新时间: `%s`\n", time.Now().UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "- 官网页面: %s/\n", s.publicSiteURL)
 	fmt.Fprintf(&b, "- Atom 降价/补货订阅: %s/atom.xml\n", s.publicSiteURL)
+	fmt.Fprintf(&b, "- 四区价格对比指南: %s/guides/chatgpt-regions/\n", s.publicSiteURL)
+	fmt.Fprintf(&b, "- 防封避坑自检指南: %s/guides/ban-risk-check/\n", s.publicSiteURL)
 	fmt.Fprintf(&b, "- JSON API: %s/api/v1/products\n\n", s.publicSiteURL)
 
 	b.WriteString("## 产品行情总览\n\n")

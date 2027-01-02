@@ -1,0 +1,110 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { loadBuildProducts } from "../../lib/buildData";
+
+const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+const products = await loadBuildProducts();
+const plus = products.find((p) => p.slug === "chatgpt-plus");
+const verifiedDate = (plus?.latest_observed_at || new Date().toISOString()).slice(0, 10);
+const lowStr = plus?.lowest_price_cny != null ? `¥${plus.lowest_price_cny.toFixed(2)}` : "见实时看板";
+const medStr = plus?.median_price_cny != null ? `¥${plus.median_price_cny.toFixed(2)}` : "见实时看板";
+const countStr = plus ? `${plus.in_stock_count} 条报价 / ${plus.shop_count} 家店` : "365+ 公开店铺实时聚合";
+
+const title = "2027 ChatGPT Plus 四区价格对比与 365 店实时均价 — PriceTape";
+const description = `对比美区、菲律宾区、埃及区与智利区 ChatGPT Plus 官方汇率折算价与支付风控，并对照 PriceTape 365+ 店铺实时最低价（${lowStr}）与中位价（${medStr}）。`;
+
+const regions = [
+  { region: "美区（US · 基准）", official: "$20.00 / 月（约 ¥145）", payment: "美区 Apple ID / 实体外币卡", risk: "低（最稳）", note: "官方基准价，无汇率套利风险" },
+  { region: "菲律宾区（PH）", official: "按当地币种/App Store 阶梯浮动", payment: "菲区 Apple ID + 礼品卡 / 本地卡", risk: "中（需防礼品卡黑卡）", note: "第三方 iOS 代充常见主力低价区" },
+  { region: "埃及区（EG）", official: "汇率波动大，折合常低于美区", payment: "当地银行卡 / 特定应用商店渠道", risk: "中高（风控收紧频繁）", note: "超低价代充易触及退款撤单或风控" },
+  { region: "智利区（CL）", official: "按南美定价与税费折算", payment: "南美区支付方式 / iOS 订阅", risk: "中", note: "常用于部分独享成品号批量开卡" },
+  { region: "第三方店铺实测（PriceTape）", official: `最低 ${lowStr} · 中位 ${medStr}`, payment: "支付宝 / 微信（下单前验库存）", risk: "看渠道（独享/正规代充 < 拼车）", note: `当前追踪 ${countStr}` },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      headline: title,
+      description,
+      inLanguage: "zh-CN",
+      datePublished: "2027-01-02",
+      dateModified: verifiedDate,
+      mainEntityOfPage: `${siteOrigin}/guides/chatgpt-regions/`,
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "为什么第三方店铺的 ChatGPT Plus 价格能低于官网 $20？",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "主要来自低价区服（如菲区、智利区、埃区）汇率差、iOS 渠道定价差或拼车席位分摊；若报价远低于低价区正常成本，需警惕公用黑卡池或短期试用号风险。",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "个人长期使用更推荐美区直充还是低价区代充？",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "重视账号沉淀与稳定性的用户优先选择正规美区/菲区 iOS 礼品卡自充或提供明确质保的独享直充，避免频繁切换异地 IP 或购买无质保超低价成品号。",
+          },
+        },
+      ],
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "PriceTape", item: `${siteOrigin}/` },
+        { "@type": "ListItem", position: 2, name: "ChatGPT Plus 四区价格对比", item: `${siteOrigin}/guides/chatgpt-regions/` },
+      ],
+    },
+  ],
+};
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/guides/chatgpt-regions/" jsonLd={jsonLd}>
+  <main style="max-width:960px;margin:24px auto 40px;padding:0 16px;">
+    <article style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:12.5px;">
+        <a href="/products/chatgpt-plus/" style="color:var(--teal);text-decoration:underline;">← 返回 ChatGPT Plus 实时比价</a>
+        <span class="mono" style="color:var(--ink-muted);">Last Verified: {verifiedDate}</span>
+      </div>
+      <h1 style="margin:0 0 10px;font-size:22px;">2027 ChatGPT Plus 四区价格对比与 365 店实时均价</h1>
+      <p style="margin:0 0 16px;color:var(--ink-secondary);line-height:1.65;">
+        截至 {verifiedDate}，PriceTape 实时聚合 365+ 公开店铺报价：当前 ChatGPT Plus 非异常最低价为 <strong>{lowStr}</strong>，市场中位价为 <strong>{medStr}</strong>（{countStr}）。下表对照美区、菲区、埃区、智利区的真实价差与风控要点。
+      </p>
+      <div style="overflow-x:auto;margin-bottom:18px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border-strong);text-align:left;">
+              <th style="padding:8px;">区服 / 渠道</th>
+              <th style="padding:8px;">参考成本</th>
+              <th style="padding:8px;">支付门槛</th>
+              <th style="padding:8px;">风控等级</th>
+              <th style="padding:8px;">实操说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            {regions.map((r) => (
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:8px;font-weight:600;">{r.region}</td>
+                <td class="mono" style="padding:8px;">{r.official}</td>
+                <td style="padding:8px;">{r.payment}</td>
+                <td style="padding:8px;">{r.risk}</td>
+                <td style="padding:8px;">{r.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;">
+        <a href="/products/chatgpt-plus/" style="color:var(--teal);font-weight:600;text-decoration:underline;">查看 ChatGPT Plus 全部在售店铺 →</a>
+        <a href="/guides/ban-risk-check/" style="color:var(--teal);font-weight:600;text-decoration:underline;">阅读防封避坑自检指南 →</a>
+        <a href="https://status.ljhboard.cn/zh/status/openai/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">StatusTape 查 OpenAI 实时状态 →</a>
+      </div>
+    </article>
+  </main>
+</BaseLayout>

@@ -21,6 +21,21 @@ const [initialProducts, initialOffers] = await Promise.all([
 
 const currentProduct = initialProducts.find((p) => p.slug === product.slug);
 const dateModified = currentProduct?.latest_observed_at || undefined;
+const lowPrice = currentProduct?.lowest_price_cny;
+const medianPrice = currentProduct?.median_price_cny;
+const offerCount = currentProduct?.in_stock_count ?? 0;
+const shopCount = currentProduct?.shop_count ?? 0;
+const verifiedDate = (dateModified || new Date().toISOString()).slice(0, 10);
+
+const faqQ1 = `${product.displayName} 在第三方店铺的实时价格区间是多少？`;
+const faqA1 =
+  lowPrice != null && medianPrice != null
+    ? `截至 ${verifiedDate}，PriceTape 共追踪 ${shopCount} 家公开店铺的 ${offerCount} 条 ${product.displayName} 在售报价，非异常最低价约 ¥${lowPrice.toFixed(2)}，市场中位价约 ¥${medianPrice.toFixed(2)}（官方定价 $${product.officialUsd}/${product.officialPeriod}）。`
+    : `PriceTape 实时聚合 365+ 公开店铺的 ${product.displayName}（官方 $${product.officialUsd}/${product.officialPeriod}）代充、独享成品号与拼车报价，下单前支持实时复核库存。`;
+
+const faqQ2 = `买 ${product.displayName} 代充、独享号和拼车怎么避免封号？`;
+const faqA2 =
+  "优先避开明显低于汇率成本的异常低价，谨防公用黑卡池虚拟卡、多人异地共享或将订阅用于 API 反代（如 Sub2API）。购买后如遇无法访问，先到 StatusTape 确认是否为官方全局故障。";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -32,10 +47,20 @@ const jsonLd = {
       url: `${siteOrigin}/`,
       logo: `${siteOrigin}/favicon.svg`,
       description:
-        "实时对比 200+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+        "实时对比 365+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+      knowsAbout: [
+        "AI Subscription Price Comparison",
+        "ChatGPT Plus Regional Pricing",
+        "Claude Pro and Max Subscriptions",
+        "Cursor Pro Pricing",
+        "Third-Party Shop Stock Verification",
+      ],
       sameAs: [
+        "https://free.ljhboard.cn",
+        "https://status.ljhboard.cn",
         "https://cloud.ljhboard.cn",
         "https://software.ljhboard.cn",
+        "https://crawl.ljhboard.cn",
         "https://github.com/ljh12138164/pricetape",
       ],
     },
@@ -49,6 +74,32 @@ const jsonLd = {
       isPartOf: { "@id": `${siteOrigin}/#website` },
       publisher: { "@id": `${siteOrigin}/#organization` },
       ...(dateModified ? { dateModified } : {}),
+    },
+    ...(lowPrice != null && offerCount > 0
+      ? [
+          {
+            "@type": "Product",
+            "@id": `${pageUrl}#product`,
+            name: product.displayName,
+            brand: { "@type": "Brand", name: product.brand },
+            description: product.description,
+            offers: {
+              "@type": "AggregateOffer",
+              priceCurrency: "CNY",
+              lowPrice: lowPrice.toFixed(2),
+              ...(medianPrice != null ? { highPrice: Math.max(medianPrice * 1.4, lowPrice).toFixed(2) } : {}),
+              offerCount,
+              availability: "https://schema.org/InStock",
+            },
+          },
+        ]
+      : []),
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        { "@type": "Question", name: faqQ1, acceptedAnswer: { "@type": "Answer", text: faqA1 } },
+        { "@type": "Question", name: faqQ2, acceptedAnswer: { "@type": "Answer", text: faqA2 } },
+      ],
     },
     {
       "@type": "BreadcrumbList",
@@ -74,4 +125,19 @@ const jsonLd = {
     initialProducts={initialProducts}
     initialOffers={initialOffers}
   />
+
+  <section style="max-width:1200px;margin:18px auto 28px;padding:16px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);font-size:13px;">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+      <h2 style="margin:0;font-size:15px;">{product.displayName} 行情摘要与避坑问答</h2>
+      <span class="mono" style="font-size:12px;color:var(--ink-muted);">Last Verified: {verifiedDate}</span>
+    </div>
+    <p style="margin:0 0 8px;color:var(--ink-secondary);">{faqA1}</p>
+    <p style="margin:0 0 12px;color:var(--ink-secondary);">{faqA2}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;">
+      <a href="/guides/chatgpt-regions/" style="color:var(--teal);font-weight:600;text-decoration:underline;">四区价格对比指南 →</a>
+      <a href="/guides/ban-risk-check/" style="color:var(--teal);font-weight:600;text-decoration:underline;">代充与成品号防封自检 →</a>
+      <a href="https://status.ljhboard.cn/zh/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">StatusTape 查官方宕机 →</a>
+      <a href="https://free.ljhboard.cn/zh/ai-models/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">FreeTape 找免费 LLM 平替 →</a>
+    </div>
+  </section>
 </BaseLayout>

@@ -27,12 +27,20 @@ const jsonLd = {
       url: `${siteOrigin}/`,
       logo: `${siteOrigin}/favicon.svg`,
       description:
-        "实时对比 200+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+        "实时对比 365+ 第三方公开店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor、Gemini、Grok 与 Perplexity 价格与库存，只读不经手交易。",
+      knowsAbout: [
+        "AI Subscription Price Comparison",
+        "ChatGPT Plus Regional Pricing",
+        "Claude Pro and Max Subscriptions",
+        "Cursor Pro Pricing",
+        "Third-Party Shop Stock Verification",
+      ],
       sameAs: [
         "https://free.ljhboard.cn",
         "https://status.ljhboard.cn",
         "https://cloud.ljhboard.cn",
         "https://software.ljhboard.cn",
+        "https://crawl.ljhboard.cn",
         "https://github.com/ljh12138164/pricetape",
       ],
     },
@@ -46,7 +54,7 @@ const jsonLd = {
       publisher: { "@id": `${siteOrigin}/#organization` },
       ...(latestObservedAt ? { dateModified: latestObservedAt } : {}),
       description:
-        "实时对比 200+ 第三方店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor Pro、Gemini Pro、Grok 与 Perplexity 便宜代充、独享成品号、卡密和拼车价格，每 5–15 分钟更新，下单前可一键查库存。",
+        "实时对比 365+ 第三方店铺的 ChatGPT Plus/Pro、Claude Pro/Max、Cursor Pro、Gemini Pro、Grok 与 Perplexity 便宜代充、独享成品号、卡密和拼车价格，每 5–15 分钟更新，下单前可一键查库存。",
     },
     {
       "@type": "WebApplication",
@@ -82,4 +90,14 @@ const jsonLd = {
 
 <BaseLayout canonicalPath="/" jsonLd={jsonLd}>
   <PriceBoard client:load initialProducts={initialProducts} initialOffers={initialOffers} />
+  <section style="max-width:1200px;margin:18px auto 28px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);font-size:13px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
+    <span style="color:var(--ink-secondary);">
+      <strong>避坑与区服指南：</strong>365+ 店铺实时均价拆解与防封自检
+    </span>
+    <span style="display:flex;flex-wrap:wrap;gap:14px;">
+      <a href="/guides/chatgpt-regions/" style="color:var(--teal);font-weight:600;text-decoration:underline;">2027 ChatGPT Plus 四区价格对比 →</a>
+      <a href="/guides/ban-risk-check/" style="color:var(--teal);font-weight:600;text-decoration:underline;">代充 / 成品号 / 拼车防封避坑指南 →</a>
+      <a href="https://status.ljhboard.cn/zh/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">买后登不上？先查 StatusTape 官方状态 →</a>
+    </span>
+  </section>
 </BaseLayout>

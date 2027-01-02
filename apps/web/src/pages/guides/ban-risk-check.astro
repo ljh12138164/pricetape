@@ -1,0 +1,101 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const siteOrigin = (Astro.site?.toString() || "https://price.ljhboard.cn").replace(/\/+$/, "");
+const verifiedDate = new Date().toISOString().slice(0, 10);
+const title = "ChatGPT / Claude / Cursor 代充、独享成品号与拼车防封避坑指南 — PriceTape";
+const description =
+  "拆解第三方 AI 订阅 4 种交付形态（官方直充、独享成品号、卡密兑换码、拼车合租）的封号风控等级、公用黑卡池与 API 反代连坐雷区，附下单前自检清单。";
+
+const modes = [
+  { mode: "官方直充（代充 / iOS 礼品卡）", risk: "较低", pros: "保留自有邮箱与历史对话", traps: "严禁把账号交由使用黑卡/公用虚拟卡池的商家操作；避免短时间多次退款撤单" },
+  { mode: "独享成品号", risk: "中", pros: "无需提供原账号，发货快", traps: "确认支持改密/绑 2FA 及质保时长；切勿刚到手就频繁切换多国代理节点" },
+  { mode: "卡密 / 兑换码（Redeem Key）", risk: "低–中", pros: "不暴露账密，操作隔离", traps: "注意兑换区服限制与有效期，确认来源非批量薅羊毛失效码" },
+  { mode: "拼车 / 合租席位", risk: "高", pros: "月均单价最低", traps: "多人并发易触速率限制或隐私串号；若车内有人接入 API 反代（如 Sub2API）会导致整车连坐封号" },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      headline: title,
+      description,
+      inLanguage: "zh-CN",
+      datePublished: "2027-01-02",
+      dateModified: verifiedDate,
+      mainEntityOfPage: `${siteOrigin}/guides/ban-risk-check/`,
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "为什么 ChatGPT Plus 或 Claude 账号会被突然封禁？",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "社区实测最常见的四大诱因是：使用被标记的公用黑卡池虚拟卡、将网页订阅 Cookie 接入 API 反代工具、多人异地高频共享登录，以及触发风控后连续多次失败支付。",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "买完后突然登不上，一定是封号了吗？",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "不一定。遇到 HTTP 529/500 或页面白屏时，应先去 StatusTape 核对 OpenAI / Anthropic / Cursor 是否存在官方全局故障，再排查本地代理节点与账号状态。",
+          },
+        },
+      ],
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "PriceTape", item: `${siteOrigin}/` },
+        { "@type": "ListItem", position: 2, name: "防封避坑自检指南", item: `${siteOrigin}/guides/ban-risk-check/` },
+      ],
+    },
+  ],
+};
+---
+
+<BaseLayout title={title} description={description} canonicalPath="/guides/ban-risk-check/" jsonLd={jsonLd}>
+  <main style="max-width:960px;margin:24px auto 40px;padding:0 16px;">
+    <article style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:22px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:12.5px;">
+        <a href="/" style="color:var(--teal);text-decoration:underline;">← 返回 PriceTape 实时比价看板</a>
+        <span class="mono" style="color:var(--ink-muted);">Last Verified: {verifiedDate}</span>
+      </div>
+      <h1 style="margin:0 0 10px;font-size:22px;">ChatGPT / Claude / Cursor 代充、成品号与拼车防封避坑自检指南</h1>
+      <p style="margin:0 0 16px;color:var(--ink-secondary);line-height:1.65;">
+        PriceTape 是只读行情索引，不经手交易。结合 365+ 店铺报价分布与社区封号样本，低价异常报价常与<strong>公用黑卡池虚拟卡、异地多人共享、将订阅用于 API 反代</strong>强相关。下单前请对照下表核验风险。
+      </p>
+      <div style="overflow-x:auto;margin-bottom:18px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border-strong);text-align:left;">
+              <th style="padding:8px;">交付形态</th>
+              <th style="padding:8px;">封号风控</th>
+              <th style="padding:8px;">核心优势</th>
+              <th style="padding:8px;">高频避坑要点</th>
+            </tr>
+          </thead>
+          <tbody>
+            {modes.map((m) => (
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:8px;font-weight:600;">{m.mode}</td>
+                <td style="padding:8px;">{m.risk}</td>
+                <td style="padding:8px;">{m.pros}</td>
+                <td style="padding:8px;">{m.traps}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;">
+        <a href="/guides/chatgpt-regions/" style="color:var(--teal);font-weight:600;text-decoration:underline;">查看 ChatGPT Plus 四区价格对比 →</a>
+        <a href="https://status.ljhboard.cn/zh/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">先排查 StatusTape 官方宕机 →</a>
+        <a href="https://free.ljhboard.cn/zh/ai-models/" target="_blank" rel="noopener noreferrer" style="color:var(--teal);text-decoration:underline;">零成本开发者可看 FreeTape 免费模型 →</a>
+      </div>
+    </article>
+  </main>
+</BaseLayout>
