@@ -40,6 +40,7 @@ const ALLOWED_HOSTS = new Set([
 
 const BASE_HEADERS = {
   "X-Robots-Tag": "noindex, nofollow",
+  "X-Content-Type-Options": "nosniff",
   "Cache-Control": "no-store",
 };
 
@@ -126,16 +127,25 @@ export default {
       return new Response("Target host not allowlisted", { status: 403, headers: BASE_HEADERS });
     }
 
-    const upstream = await fetch(target.toString(), {
-      method: "GET",
-      headers: {
-        "User-Agent": "PriceTape-Collector/1.0 (+https://price.ljhboard.cn)",
-        Accept: request.headers.get("Accept") || "application/json, text/html, */*",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-      },
-      redirect: "manual",
-      signal: AbortSignal.timeout(15_000),
-    });
+    let upstream: Response;
+    try {
+      upstream = await fetch(target.toString(), {
+        method: "GET",
+        headers: {
+          "User-Agent": "PriceTape-Collector/1.0 (+https://price.ljhboard.cn)",
+          Accept: request.headers.get("Accept") || "application/json, text/html, */*",
+          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (cause) {
+      const timedOut = cause instanceof Error && cause.name === "TimeoutError";
+      return new Response(timedOut ? "Upstream timeout" : "Upstream fetch failed", {
+        status: timedOut ? 504 : 502,
+        headers: BASE_HEADERS,
+      });
+    }
 
     const outHeaders = new Headers();
     for (const h of ["Content-Type", "Last-Modified", "ETag", "Cache-Control"]) {
@@ -143,6 +153,7 @@ export default {
       if (v) outHeaders.set(h, v);
     }
     outHeaders.set("X-PriceTape-Relay", "cf-worker");
+    outHeaders.set("X-Content-Type-Options", "nosniff");
     outHeaders.set("X-Robots-Tag", "noindex, nofollow");
 
     return new Response(upstream.body, {
