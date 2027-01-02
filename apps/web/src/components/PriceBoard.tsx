@@ -614,6 +614,8 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                     href={activeProduct.official_url}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
+                    data-umami-event="outbound_official"
+                    data-umami-event-product={activeProduct.slug}
                   >
                     <span>
                       官网 <span className="mono">{formatPrice(activeProduct.official_price_usd, "USD")}</span>/
@@ -1039,7 +1041,13 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                     </>
                   )}
                   官方定价为{" "}
-                  <a href={activeProduct.official_url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    href={activeProduct.official_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-umami-event="outbound_official"
+                    data-umami-event-product={activeProduct.slug}
+                  >
                     ${activeProduct.official_price_usd}/月（折合约 ¥{officialCNYRef.toFixed(0)}）
                   </a>
                   ，实际下单价以原店页面为准。
@@ -1066,8 +1074,10 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
               <div className="pt-guide-meta">
                 <span>
                   相关站点：
-                  <a href="https://cloud.ljhboard.cn/">CloudTape</a> ·{" "}
-                  <a href="https://software.ljhboard.cn/">SoftRack</a> ·{" "}
+                  <a href="https://free.ljhboard.cn/" data-umami-event="crosslink_click" data-umami-event-target="free">FreeTape</a> ·{" "}
+                  <a href="https://status.ljhboard.cn/" data-umami-event="crosslink_click" data-umami-event-target="status">StatusTape</a> ·{" "}
+                  <a href="https://cloud.ljhboard.cn/" data-umami-event="crosslink_click" data-umami-event-target="cloud">CloudTape</a> ·{" "}
+                  <a href="https://software.ljhboard.cn/" data-umami-event="crosslink_click" data-umami-event-target="software">SoftRack</a> ·{" "}
                   <a href="https://github.com/ljh12138164/pricetape" target="_blank" rel="noopener noreferrer">GitHub</a>
                 </span>
               </div>

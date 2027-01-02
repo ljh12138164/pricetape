@@ -28,6 +28,17 @@ export function OutboundDisclaimerDialog({ offer, onClose }: OutboundDisclaimerD
   const badges = offer ? displayOfferBadges(offer) : { warranty: null, risks: [] };
 
   const handleConfirm = () => {
+    if (offer) {
+      try {
+        const u = (window as unknown as { umami?: { track?: (e: string, d?: Record<string, string>) => void } }).umami;
+        u?.track?.("go_shop_confirm", {
+          product: offer.product_slug,
+          platform: offer.platform,
+          shop: offer.shop_token,
+          ...(target.host ? { host: target.host } : {}),
+        });
+      } catch {}
+    }
     if (skipToday) skipJumpDisclaimerToday();
     onClose();
   };
@@ -124,10 +135,6 @@ export function OutboundDisclaimerDialog({ offer, onClose }: OutboundDisclaimerD
                   href={target.href}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  data-umami-event="go_shop_confirm"
-                  data-umami-event-product={offer.product_slug}
-                  data-umami-event-platform={offer.platform}
-                  data-umami-event-shop={offer.shop_token}
                   onClick={handleConfirm}
                 >
                   <span>知晓风险，前往原店铺</span>
