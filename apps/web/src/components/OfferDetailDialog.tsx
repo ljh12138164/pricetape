@@ -146,6 +146,18 @@ export function OfferDetailDialog({
                   已查 <span suppressHydrationWarning>{formatRelativeTime(offer.last_verified_at)}</span>
                 </span>
               )}
+              {offer.is_all_time_low ? (
+                <span className="pt-tag teal">历史最低</span>
+              ) : offer.is_30d_low ? (
+                <span className="pt-tag teal">30天新低</span>
+              ) : offer.pct_above_low != null && offer.pct_above_low > 0 ? (
+                <span className="pt-tag">距史低 +{offer.pct_above_low.toFixed(1)}%</span>
+              ) : null}
+              {offer.monthly_price_cny != null && offer.billing_months != null && offer.billing_months !== 1 && (
+                <span className="pt-tag mono">
+                  {offer.billing_period_label ? `${offer.billing_period_label} · ` : ""}折合 ¥{offer.monthly_price_cny.toFixed(1)}/月
+                </span>
+              )}
             </div>
 
             <div className="pt-tags" style={{ marginTop: 8 }}>
@@ -182,6 +194,29 @@ export function OfferDetailDialog({
               <div className="pt-offer-dialog-desc empty">原店暂未提供详细说明，下单前请以原店页面为准。</div>
             )}
           </div>
+
+          {offer.shop_stats && (
+            <div className="pt-offer-dialog-section">
+              <div className="pt-offer-dialog-sec-label">店铺观测稳定性（客观采集数据）</div>
+              <div className="pt-tags" style={{ marginTop: 4 }}>
+                <span className="pt-tag mono">已追踪 {offer.shop_stats.tracked_days} 天</span>
+                {offer.shop_stats.collect_success_rate_7d != null && (
+                  <span className="pt-tag mono">
+                    7日采集成功率 {offer.shop_stats.collect_success_rate_7d.toFixed(1)}%（{offer.shop_stats.collect_runs_7d}次）
+                  </span>
+                )}
+                {offer.shop_stats.in_stock_rate != null && (
+                  <span className="pt-tag mono">在售率 {offer.shop_stats.in_stock_rate.toFixed(1)}%</span>
+                )}
+                {offer.shop_stats.anomaly_rate != null && (
+                  <span className="pt-tag mono">异常标价率 {offer.shop_stats.anomaly_rate.toFixed(1)}%</span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 6 }}>
+                以上指标仅反映 PriceTape 历史采集观测到的店铺稳定性与标价规范度，不构成商家信用背书或交易担保。
+              </div>
+            </div>
+          )}
 
           <div className="pt-offer-dialog-section">
             <div className="pt-offer-dialog-sec-label">近 30 天价格走势</div>

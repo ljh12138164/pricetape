@@ -68,37 +68,55 @@ type Shop struct {
 	LastError        string     `json:"last_error"`
 }
 
+type ShopStabilityStats struct {
+	TrackedDays          int      `json:"tracked_days"`
+	CollectSuccessRate7d *float64 `json:"collect_success_rate_7d,omitempty"`
+	CollectRuns7d        int      `json:"collect_runs_7d"`
+	InStockRate          *float64 `json:"in_stock_rate,omitempty"`
+	AnomalyRate          *float64 `json:"anomaly_rate,omitempty"`
+}
+
 type Offer struct {
-	ID             int64      `json:"id"`
-	ShopToken      string     `json:"shop_token"`
-	ShopName       string     `json:"shop_name"`
-	Platform       string     `json:"platform"`
-	ShopTier       string     `json:"shop_tier"`
-	ShopVerifiable bool       `json:"shop_verifiable"`
-	SourceKey      string     `json:"source_key"`
-	ProductSlug    string     `json:"product_slug"`
-	DeliveryType   string     `json:"delivery_type"`
-	DeliveryLabel  string     `json:"delivery_label"`
-	Title          string     `json:"title"`
-	VariantName    string     `json:"variant_name"`
-	CategoryName   string     `json:"category_name"`
-	Description    string     `json:"description,omitempty"`
-	Price          float64    `json:"price"`
-	Currency       string     `json:"currency"`
-	StockCount     *int       `json:"stock_count"`
-	InStock        bool       `json:"in_stock"`
-	AutoDelivery   bool       `json:"auto_delivery"`
-	WarrantyLabel  string     `json:"warranty_label"`
-	RiskFlags      []string   `json:"risk_flags"`
-	IsAnomaly      bool       `json:"is_anomaly"`
-	AnomalyReason  string     `json:"anomaly_reason"`
-	SourceURL      string     `json:"source_url"`
-	VerifyRef      string     `json:"verify_ref,omitempty"`
-	ShopBaseURL    string     `json:"-"`
-	FirstSeenAt    time.Time  `json:"first_seen_at"`
-	LastObservedAt time.Time  `json:"last_observed_at"`
-	LastVerifiedAt *time.Time `json:"last_verified_at"`
-	LastChangedAt  time.Time  `json:"last_changed_at"`
+	ID                 int64               `json:"id"`
+	ShopToken          string              `json:"shop_token"`
+	ShopName           string              `json:"shop_name"`
+	Platform           string              `json:"platform"`
+	ShopTier           string              `json:"shop_tier"`
+	ShopVerifiable     bool                `json:"shop_verifiable"`
+	SourceKey          string              `json:"source_key"`
+	ProductSlug        string              `json:"product_slug"`
+	DeliveryType       string              `json:"delivery_type"`
+	DeliveryLabel      string              `json:"delivery_label"`
+	Title              string              `json:"title"`
+	VariantName        string              `json:"variant_name"`
+	CategoryName       string              `json:"category_name"`
+	Description        string              `json:"description,omitempty"`
+	Price              float64             `json:"price"`
+	Currency           string              `json:"currency"`
+	StockCount         *int                `json:"stock_count"`
+	InStock            bool                `json:"in_stock"`
+	AutoDelivery       bool                `json:"auto_delivery"`
+	WarrantyLabel      string              `json:"warranty_label"`
+	RiskFlags          []string            `json:"risk_flags"`
+	IsAnomaly          bool                `json:"is_anomaly"`
+	AnomalyReason      string              `json:"anomaly_reason"`
+	SourceURL          string              `json:"source_url"`
+	VerifyRef          string              `json:"verify_ref,omitempty"`
+	ShopBaseURL        string              `json:"-"`
+	FirstSeenAt        time.Time           `json:"first_seen_at"`
+	LastObservedAt     time.Time           `json:"last_observed_at"`
+	LastVerifiedAt     *time.Time          `json:"last_verified_at"`
+	LastChangedAt      time.Time           `json:"last_changed_at"`
+	AllTimeLow         *float64            `json:"all_time_low,omitempty"`
+	Low30d             *float64            `json:"low_30d,omitempty"`
+	HistorySamples     int                 `json:"history_samples,omitempty"`
+	IsAllTimeLow       bool                `json:"is_all_time_low,omitempty"`
+	Is30dLow           bool                `json:"is_30d_low,omitempty"`
+	PctAboveLow        *float64            `json:"pct_above_low,omitempty"`
+	BillingMonths      *float64            `json:"billing_months,omitempty"`
+	BillingPeriodLabel string              `json:"billing_period_label,omitempty"`
+	MonthlyPriceCNY    *float64            `json:"monthly_price_cny,omitempty"`
+	ShopStats          *ShopStabilityStats `json:"shop_stats,omitempty"`
 }
 
 type HistoryPoint struct {

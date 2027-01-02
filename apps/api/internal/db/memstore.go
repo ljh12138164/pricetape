@@ -645,6 +645,35 @@ func (m *MemStore) hydratedOfferLocked(of domain.Offer) domain.Offer {
 	copy(flags, of.RiskFlags)
 	of.RiskFlags = flags
 	of.StockCount = cloneIntPtr(of.StockCount)
+	domain.EnrichOfferBilling(&of)
+	if hist := m.history[of.ID]; len(hist) > 0 {
+		cutoff30 := time.Now().Add(-30 * 24 * time.Hour)
+		var allLow, low30 float64
+		var hasAll, has30 bool
+		samples := 0
+		for _, h := range hist {
+			if h.point.Price <= 0 {
+				continue
+			}
+			samples++
+			if !hasAll || h.point.Price < allLow {
+				allLow = h.point.Price
+				hasAll = true
+			}
+			if !h.point.RecordedAt.Before(cutoff30) && (!has30 || h.point.Price < low30) {
+				low30 = h.point.Price
+				has30 = true
+			}
+		}
+		var pAll, p30 *float64
+		if hasAll {
+			pAll = &allLow
+		}
+		if has30 {
+			p30 = &low30
+		}
+		domain.ApplyHistoryStats(&of, pAll, p30, samples)
+	}
 	return of
 }
 

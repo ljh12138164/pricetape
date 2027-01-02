@@ -32,6 +32,7 @@ const PLATFORM_OPTIONS = [
 
 const SORT_OPTIONS = [
   { value: "price_asc", label: "价格从低到高" },
+  { value: "monthly_asc", label: "折合月价优先" },
   { value: "freshest", label: "刚更新优先" },
   { value: "price_desc", label: "价格从高到低" },
 ];

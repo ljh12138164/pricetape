@@ -233,6 +233,14 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
       const aCNY = a.currency === "CNY";
       const bCNY = b.currency === "CNY";
       if (aCNY !== bCNY) return aCNY ? -1 : 1;
+      if (sort === "monthly_asc") {
+        const aHas = a.monthly_price_cny != null;
+        const bHas = b.monthly_price_cny != null;
+        if (aHas !== bHas) return aHas ? -1 : 1;
+        if (aHas && bHas && a.monthly_price_cny !== b.monthly_price_cny) {
+          return a.monthly_price_cny! - b.monthly_price_cny!;
+        }
+      }
       if (a.price !== b.price) return sort === "price_desc" ? b.price - a.price : a.price - b.price;
       return Date.parse(b.last_observed_at) - Date.parse(a.last_observed_at) || a.id - b.id;
     });
@@ -766,6 +774,24 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
                                 <div className={`pt-price-val mono ${isTopDeal ? "top-deal" : ""}`}>
                                   {formatPrice(offer.price, offer.currency)}
                                 </div>
+                                {offer.monthly_price_cny != null && offer.billing_months != null && offer.billing_months !== 1 && (
+                                  <div className="mono" style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>
+                                    折合 ¥{offer.monthly_price_cny.toFixed(1)}/月
+                                  </div>
+                                )}
+                                {offer.is_all_time_low ? (
+                                  <span className="pt-tag teal" style={{ marginTop: 2 }} title={`历史最低 ${formatPrice(offer.all_time_low, offer.currency)}（${offer.history_samples ?? 0} 次记录）`}>
+                                    史低
+                                  </span>
+                                ) : offer.is_30d_low ? (
+                                  <span className="pt-tag teal" style={{ marginTop: 2 }} title={`近 30 天最低 ${formatPrice(offer.low_30d, offer.currency)}`}>
+                                    30天低
+                                  </span>
+                                ) : offer.pct_above_low != null && offer.pct_above_low > 0 ? (
+                                  <div className="mono" style={{ fontSize: 10.5, color: "var(--ink-muted)", marginTop: 2 }} title={`历史最低 ${formatPrice(offer.all_time_low, offer.currency)}`}>
+                                    距史低 +{offer.pct_above_low.toFixed(1)}%
+                                  </div>
+                                ) : null}
                                 {offer.last_verified_at && (
                                   <div className="pt-verified-seal">
                                     <ShieldCheck size={11} strokeWidth={2} />

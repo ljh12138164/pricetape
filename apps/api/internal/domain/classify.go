@@ -38,6 +38,106 @@ var cursorFreePlan = regexp.MustCompile(`(?:^|cursor[\s_-]*)free\b`)
 
 var bundledFlowCredits = regexp.MustCompile(`[|｜(（+＋]\s*\d[\d,]*\s*flow\s*积分\s*([|｜)）]|$)`)
 
+var (
+	warrantyDurationBeforeRe = regexp.MustCompile(`(?:质保|保修|售后|保订阅|包赔)(?:订阅|期)?\s*[:：为]?\s*[\d一二两三六半]+\s*(?:天|日|周|个?月|年)`)
+	warrantyDurationAfterRe  = regexp.MustCompile(`[\d一二两三六半]+\s*(?:天|日|周|个?月|年)\s*(?:全程)?(?:质保|保修|售后|包赔)`)
+	calendarDateRe           = regexp.MustCompile(`\d{2,4}\s*年\s*\d{1,2}\s*月`)
+	durationRangeRe          = regexp.MustCompile(`\d+\s*[-~至–—]\s*\d+\s*(?:天|日|周|个?月|年)`)
+	durationSpecs            = []struct {
+		months float64
+		label  string
+		re     *regexp.Regexp
+	}{
+		{0.25, "周付", regexp.MustCompile(`(?:周卡|周付|一周|1周|(?:^|[^0-9])7\s*天)`)},
+		{1.0, "月付", regexp.MustCompile(`(?:月卡|月付|包月|单月|一个月|(?:^|[^0-9])(?:1\s*个?月|30\s*天|1\s*month\b))`)},
+		{2.0, "双月", regexp.MustCompile(`(?:双月|两月|两个月|(?:^|[^0-9])2\s*个?月)`)},
+		{3.0, "季付", regexp.MustCompile(`(?:季卡|季付|季度|三个月|(?:^|[^0-9])(?:3\s*个?月|90\s*天|3\s*months?\b))`)},
+		{6.0, "半年付", regexp.MustCompile(`(?:半年|六个月|(?:^|[^0-9])(?:6\s*个?月|180\s*天|6\s*months?\b))`)},
+		{12.0, "年付", regexp.MustCompile(`(?:年卡|年付|一年|(?:^|[^0-9])(?:1\s*年|12\s*个?月|365\s*天|12\s*months?\b|1\s*year\b))`)},
+		{24.0, "两年付", regexp.MustCompile(`(?:两年|二年|(?:^|[^0-9])(?:2\s*年|24\s*个?月|24\s*months?\b|2\s*years?\b))`)},
+	}
+)
+
+// InferBillingMonths extracts an unambiguous subscription duration in months from listing text.
+// Warranty durations (e.g. "质保30天") and calendar dates (e.g. "2026年1月") are stripped first.
+func InferBillingMonths(title, variant string) (float64, string, bool) {
+	for _, raw := range []string{variant, title} {
+		s := strings.ToLower(strings.TrimSpace(raw))
+		if s == "" {
+			continue
+		}
+		s = calendarDateRe.ReplaceAllString(s, " ")
+		s = warrantyDurationBeforeRe.ReplaceAllString(s, " ")
+		s = warrantyDurationAfterRe.ReplaceAllString(s, " ")
+		if durationRangeRe.MatchString(s) {
+			return 0, "", false
+		}
+		matchedIdx := -1
+		matches := 0
+		for i, spec := range durationSpecs {
+			if spec.re.MatchString(s) {
+				matchedIdx = i
+				matches++
+			}
+		}
+		if matches == 1 {
+			return durationSpecs[matchedIdx].months, durationSpecs[matchedIdx].label, true
+		}
+		if matches > 1 {
+			return 0, "", false
+		}
+	}
+	return 0, "", false
+}
+
+// EnrichOfferBilling computes normalized monthly-equivalent CNY pricing when duration is unambiguous.
+func EnrichOfferBilling(of *Offer) {
+	if of == nil {
+		return
+	}
+	months, label, ok := InferBillingMonths(of.Title, of.VariantName)
+	if !ok || months <= 0 {
+		return
+	}
+	m := months
+	of.BillingMonths = &m
+	of.BillingPeriodLabel = label
+	if of.Currency == "CNY" && of.Price > 0 && !of.IsAnomaly {
+		monthly := math.Round((of.Price/months)*100) / 100
+		of.MonthlyPriceCNY = &monthly
+	}
+}
+
+// ApplyHistoryStats attaches all-time / 30d low badges only when enough samples exist
+// and the offer is currently in stock and non-anomalous.
+func ApplyHistoryStats(of *Offer, allTimeLow, low30d *float64, samples int) {
+	if of == nil || samples <= 0 {
+		return
+	}
+	of.HistorySamples = samples
+	if allTimeLow != nil && *allTimeLow > 0 {
+		v := math.Round(*allTimeLow*100) / 100
+		of.AllTimeLow = &v
+		if samples >= 2 {
+			if of.InStock && !of.IsAnomaly && of.Price <= v+0.005 {
+				of.IsAllTimeLow = true
+			}
+			pct := math.Round(((of.Price-v)/v)*1000) / 10
+			if pct < 0 {
+				pct = 0
+			}
+			of.PctAboveLow = &pct
+		}
+	}
+	if low30d != nil && *low30d > 0 {
+		v := math.Round(*low30d*100) / 100
+		of.Low30d = &v
+		if samples >= 2 && of.InStock && !of.IsAnomaly && of.Price <= v+0.005 {
+			of.Is30dLow = true
+		}
+	}
+}
+
 // ClassifyProduct prefers an explicit SKU over the listing's other advertised plans.
 // A category may supply a missing brand, but never the plan or exclusions.
 func ClassifyProduct(title, variant, category string) string {

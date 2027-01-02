@@ -16,6 +16,14 @@ export interface ProductSummary {
   latest_observed_at: string | null;
 }
 
+export interface ShopStabilityStats {
+  tracked_days: number;
+  collect_success_rate_7d?: number;
+  collect_runs_7d: number;
+  in_stock_rate?: number;
+  anomaly_rate?: number;
+}
+
 export interface Offer {
   id: number;
   shop_token: string;
@@ -45,6 +53,16 @@ export interface Offer {
   last_observed_at: string;
   last_verified_at: string | null;
   last_changed_at: string;
+  all_time_low?: number;
+  low_30d?: number;
+  history_samples?: number;
+  is_all_time_low?: boolean;
+  is_30d_low?: boolean;
+  pct_above_low?: number;
+  billing_months?: number;
+  billing_period_label?: string;
+  monthly_price_cny?: number;
+  shop_stats?: ShopStabilityStats;
 }
 
 export interface HistoryPoint {

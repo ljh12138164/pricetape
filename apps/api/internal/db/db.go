@@ -751,7 +751,11 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		}
 		out = append(out, of)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	s.enrichOffersMeta(ctx, out)
+	return out, nil
 }
 
 func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
@@ -773,7 +777,9 @@ func (s *Store) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &of, nil
+	single := []domain.Offer{of}
+	s.enrichOffersMeta(ctx, single)
+	return &single[0], nil
 }
 
 func (s *Store) ApplyVerifiedItem(ctx context.Context, offerID int64, newPrice float64, newStock *int, newInStock bool) (*domain.Offer, bool, error) {
@@ -920,7 +926,117 @@ func scanOffer(row scanner) (domain.Offer, error) {
 	if of.RiskFlags == nil {
 		of.RiskFlags = []string{}
 	}
+	domain.EnrichOfferBilling(&of)
 	return of, nil
+}
+
+func (s *Store) enrichOffersMeta(ctx context.Context, offers []domain.Offer) {
+	if len(offers) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(offers))
+	shopSet := make(map[string]struct{}, len(offers))
+	shopTokens := make([]string, 0, len(offers))
+	for _, of := range offers {
+		ids = append(ids, of.ID)
+		if _, seen := shopSet[of.ShopToken]; !seen {
+			shopSet[of.ShopToken] = struct{}{}
+			shopTokens = append(shopTokens, of.ShopToken)
+		}
+	}
+
+	// 1. Batched per-offer historical lows (scoped strictly to returned offer IDs).
+	type histAgg struct {
+		allLow  *float64
+		low30d  *float64
+		samples int
+	}
+	histByID := make(map[int64]histAgg, len(ids))
+	if hRows, err := s.pool.Query(ctx, `
+		SELECT
+			offer_id,
+			MIN(price::double precision) AS all_low,
+			MIN(price::double precision) FILTER (WHERE recorded_at >= NOW() - INTERVAL '30 days') AS low_30d,
+			COUNT(*)::int AS samples
+		FROM offer_history
+		WHERE offer_id = ANY($1) AND price > 0
+		GROUP BY offer_id`, ids); err == nil {
+		for hRows.Next() {
+			var oid int64
+			var agg histAgg
+			if hRows.Scan(&oid, &agg.allLow, &agg.low30d, &agg.samples) == nil {
+				histByID[oid] = agg
+			}
+		}
+		hRows.Close()
+	}
+
+	// 2. Batched objective shop stability stats (tracked days, 7d collect success, in-stock & anomaly rates).
+	statsByShop := make(map[string]*domain.ShopStabilityStats, len(shopTokens))
+	if sRows, err := s.pool.Query(ctx, `
+		WITH run_stats AS (
+			SELECT
+				shop_token,
+				COUNT(*)::int AS total_7d,
+				COUNT(*) FILTER (WHERE status = 'ok')::int AS ok_7d
+			FROM collect_runs
+			WHERE shop_token = ANY($1) AND started_at >= NOW() - INTERVAL '7 days'
+			GROUP BY shop_token
+		),
+		offer_stats AS (
+			SELECT
+				shop_token,
+				COUNT(*)::int AS active_cnt,
+				COUNT(*) FILTER (WHERE in_stock)::int AS stock_cnt,
+				COUNT(*) FILTER (WHERE is_anomaly)::int AS anom_cnt
+			FROM offers
+			WHERE shop_token = ANY($1) AND is_active = TRUE
+			GROUP BY shop_token
+		)
+		SELECT
+			s.token,
+			GREATEST(1, FLOOR(EXTRACT(EPOCH FROM (NOW() - s.created_at)) / 86400)::int) AS tracked_days,
+			COALESCE(r.total_7d, 0),
+			COALESCE(r.ok_7d, 0),
+			COALESCE(o.active_cnt, 0),
+			COALESCE(o.stock_cnt, 0),
+			COALESCE(o.anom_cnt, 0)
+		FROM shops s
+		LEFT JOIN run_stats r ON r.shop_token = s.token
+		LEFT JOIN offer_stats o ON o.shop_token = s.token
+		WHERE s.token = ANY($1)`, shopTokens); err == nil {
+		for sRows.Next() {
+			var tok string
+			var tracked, total7d, ok7d, activeCnt, stockCnt, anomCnt int
+			if sRows.Scan(&tok, &tracked, &total7d, &ok7d, &activeCnt, &stockCnt, &anomCnt) == nil {
+				st := &domain.ShopStabilityStats{
+					TrackedDays:   tracked,
+					CollectRuns7d: total7d,
+				}
+				if total7d >= 3 {
+					r := math.Round((float64(ok7d)/float64(total7d))*1000) / 10
+					st.CollectSuccessRate7d = &r
+				}
+				if activeCnt > 0 {
+					sr := math.Round((float64(stockCnt)/float64(activeCnt))*1000) / 10
+					ar := math.Round((float64(anomCnt)/float64(activeCnt))*1000) / 10
+					st.InStockRate = &sr
+					st.AnomalyRate = &ar
+				}
+				statsByShop[tok] = st
+			}
+		}
+		sRows.Close()
+	}
+
+	for i := range offers {
+		if agg, ok := histByID[offers[i].ID]; ok {
+			domain.ApplyHistoryStats(&offers[i], agg.allLow, agg.low30d, agg.samples)
+		}
+		if st, ok := statsByShop[offers[i].ShopToken]; ok {
+			offers[i].ShopStats = st
+		}
+	}
 }
 
 func detectChangeEvent(oldPrice, newPrice float64, oldCurrency, newCurrency string, oldInStock, newInStock bool) string {
