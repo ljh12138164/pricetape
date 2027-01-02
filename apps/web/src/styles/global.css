@@ -1734,6 +1734,7 @@ input:focus-visible,
   gap: 14px;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pt-dialog-head {
@@ -1933,10 +1934,21 @@ input:focus-visible,
   }
 }
 
+.pt-btn, .pt-toggle {
+  touch-action: manipulation;
+}
+.pt-btn:active:not(:disabled),
+.pt-toggle:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .pt-btn:active, .pt-toggle:active {
+    transform: none;
   }
 }
 

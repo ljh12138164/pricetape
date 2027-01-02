@@ -118,7 +118,7 @@ export function OfferDetailDialog({
               onClick={onClose}
               aria-label="关闭详情"
             >
-              <X size={16} strokeWidth={1.8} />
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
 
@@ -223,25 +223,31 @@ export function OfferDetailDialog({
             <InlineHistoryPanel offer={offer} state={historyState} onClose={onClose} compact />
           </div>
 
-            {verifyState?.message && (
-              <div
-                className={`pt-verify-msg ${verifyState.ok ? "ok" : "warn"}`}
-                style={{ marginLeft: 0, textAlign: "left", maxWidth: "none" }}
-              >
-                {verifyState.message}
-              </div>
-            )}
+            <div aria-live="polite">
+              {verifyState?.message && (
+                <div
+                  role="status"
+                  className={`pt-verify-msg ${verifyState.ok ? "ok" : "warn"}`}
+                  style={{ marginLeft: 0, textAlign: "left", maxWidth: "none" }}
+                >
+                  {verifyState.message}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="pt-dialog-foot">
             <div className="pt-offer-dialog-foot-left">
               <button type="button" className="pt-btn" onClick={handleCopy}>
-                {copied ? <Check size={12} /> : <Copy size={12} />}
+                {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                 {copied ? "已复制" : "复制链接"}
               </button>
+              <span className="pt-sr-only" role="status" aria-live="polite">
+                {copied ? "已复制商品详情链接" : ""}
+              </span>
               <a className="pt-btn" href={`/offer/?id=${offer.id}`}>
                 独立页
-                <ExternalLink size={12} />
+                <ExternalLink size={12} aria-hidden="true" />
               </a>
             </div>
 
@@ -256,8 +262,8 @@ export function OfferDetailDialog({
                   data-umami-event-product={offer.product_slug}
                   data-umami-event-platform={offer.platform}
                 >
-                  <RefreshCw size={12} className={verifyState?.loading ? "spin" : ""} />
-                  {verifyState?.loading ? "查询中" : "查库存"}
+                  <RefreshCw size={12} className={verifyState?.loading ? "spin" : ""} aria-hidden="true" />
+                  {verifyState?.loading ? "查询中…" : "查库存"}
                 </button>
               )}
 

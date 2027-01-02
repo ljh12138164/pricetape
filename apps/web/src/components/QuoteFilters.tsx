@@ -111,30 +111,30 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
         <div className="pt-filter-group pt-shortcuts">
           <button type="button" className="pt-toggle" aria-pressed={f.inStockOnly}
             onClick={() => onChange({ inStockOnly: !f.inStockOnly })}>
-            <CheckCircle2 size={13} />仅看有货
+            <CheckCircle2 size={13} aria-hidden="true" />仅看有货
           </button>
           <button type="button" className="pt-toggle" aria-pressed={f.autoDelivery}
             onClick={() => onChange({ autoDelivery: !f.autoDelivery })}>
-            <Zap size={13} />自动发货
+            <Zap size={13} aria-hidden="true" />自动发货
           </button>
           <button type="button" className="pt-toggle" aria-pressed={f.warranty === "covered"}
             onClick={() => onChange({ warranty: f.warranty === "covered" ? "all" : "covered" })}>
-            <ShieldCheck size={13} />有质保
+            <ShieldCheck size={13} aria-hidden="true" />有质保
           </button>
           <button type="button" className="pt-toggle" aria-pressed={f.period === "month"}
             onClick={() => onChange({ period: f.period === "month" ? "all" : "month" })}>
-            <CalendarDays size={13} />月卡
+            <CalendarDays size={13} aria-hidden="true" />月卡
           </button>
           <button type="button" className="pt-toggle warn" aria-pressed={f.includeAnomaly}
             onClick={() => onChange({ includeAnomaly: !f.includeAnomaly })}
             title="显示异常报价，最低价仍只统计正常有货报价">
-            <AlertTriangle size={13} />
+            <AlertTriangle size={13} aria-hidden="true" />
             <span>异常价 (<span className="tabular">{anomalyCount}</span>)</span>
           </button>
           <button type="button" className="pt-toggle pt-more-filters" aria-expanded={open}
             aria-controls="quote-filters" onClick={() => setOpen(!open)}>
-            <SlidersHorizontal size={13} />更多筛选{extraCount > 0 && <span className="tabular">{extraCount}</span>}
-            <ChevronDown size={13} />
+            <SlidersHorizontal size={13} aria-hidden="true" />更多筛选{extraCount > 0 && <span className="tabular">{extraCount}</span>}
+            <ChevronDown size={13} aria-hidden="true" />
           </button>
         </div>
         <div className="pt-filter-group">
@@ -167,7 +167,7 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
         </div>
         <label className={!regions.length && !multipliers.length ? "pt-filter-wide" : undefined}>
           最低库存（件）
-          <input type="number" inputMode="numeric" min="1" step="1" placeholder="不限" aria-label="最低库存"
+          <input name="minStock" autoComplete="off" type="number" inputMode="numeric" min="1" step="1" placeholder="不限" aria-label="最低库存"
             aria-invalid={stockError} value={f.minStock} onChange={(e) => onChange({ minStock: e.target.value })} />
           {stockError && <span className="pt-price-error" role="alert">请输入正整数</span>}
         </label>
@@ -186,17 +186,17 @@ export function QuoteFilters({ offers, filters: f, onChange, anomalyCount }: Pro
         <div className="pt-filter-wide">
           价格区间（仅人民币）
           <div className="pt-price-range">
-            <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="最低价" aria-label="最低价"
+            <input name="minPrice" autoComplete="off" type="number" inputMode="decimal" min="0" step="0.01" placeholder="最低价" aria-label="最低价"
               aria-invalid={!!priceError} value={f.min} onChange={(e) => onChange({ min: e.target.value })} />
             <span>至</span>
-            <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="最高价" aria-label="最高价"
+            <input name="maxPrice" autoComplete="off" type="number" inputMode="decimal" min="0" step="0.01" placeholder="最高价" aria-label="最高价"
               aria-invalid={!!priceError} value={f.max} onChange={(e) => onChange({ max: e.target.value })} />
           </div>
           {priceError && <span className="pt-price-error" role="alert">{priceError}</span>}
         </div>
         <label className="pt-filter-wide">
           排除标题或规格中的词
-          <input type="text" value={f.exclude} placeholder="如 拼车，合租，试用" onChange={(e) => onChange({ exclude: e.target.value })} />
+          <input name="exclude" autoComplete="off" type="text" value={f.exclude} placeholder="如 拼车，合租，试用" onChange={(e) => onChange({ exclude: e.target.value })} />
         </label>
         </div>
       )}

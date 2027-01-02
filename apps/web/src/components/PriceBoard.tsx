@@ -99,6 +99,50 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const { deliveryType, sort, query } = filters;
   const updateFilters = (patch: Partial<typeof INITIAL_FILTERS>) => setFilters((prev) => ({ ...prev, ...patch }));
+  const urlFiltersReadyRef = useRef(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.toString()) {
+      const patch: Partial<typeof INITIAL_FILTERS> = {};
+      const delivery = params.get("delivery");
+      if (delivery && DELIVERY_OPTIONS.some((o) => o.value === delivery)) patch.deliveryType = delivery;
+      const sortParam = params.get("sort");
+      if (sortParam && ["price_asc", "monthly_asc", "freshest", "price_desc"].includes(sortParam)) patch.sort = sortParam;
+      const q = params.get("q");
+      if (q) patch.query = q;
+      if (params.get("stock") === "all") patch.inStockOnly = false;
+      if (params.get("auto") === "1") patch.autoDelivery = true;
+      const warranty = params.get("warranty");
+      if (warranty && ["covered", "login", "none", "unknown"].includes(warranty)) patch.warranty = warranty;
+      const period = params.get("period");
+      if (period && ["short", "month", "quarter", "half", "year", "twoYears", "unknown"].includes(period)) patch.period = period;
+      const platform = params.get("platform");
+      if (platform) patch.platform = platform;
+      if (params.get("anomaly") === "1") patch.includeAnomaly = true;
+      if (Object.keys(patch).length > 0) setFilters((prev) => ({ ...prev, ...patch }));
+    }
+    urlFiltersReadyRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!urlFiltersReadyRef.current) return;
+    const p = new URLSearchParams();
+    if (filters.deliveryType !== INITIAL_FILTERS.deliveryType) p.set("delivery", filters.deliveryType);
+    if (filters.sort !== INITIAL_FILTERS.sort) p.set("sort", filters.sort);
+    if (filters.query.trim()) p.set("q", filters.query.trim());
+    if (!filters.inStockOnly) p.set("stock", "all");
+    if (filters.autoDelivery) p.set("auto", "1");
+    if (filters.warranty !== INITIAL_FILTERS.warranty) p.set("warranty", filters.warranty);
+    if (filters.period !== INITIAL_FILTERS.period) p.set("period", filters.period);
+    if (filters.platform !== INITIAL_FILTERS.platform) p.set("platform", filters.platform);
+    if (filters.includeAnomaly) p.set("anomaly", "1");
+    const qs = p.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    if (nextUrl !== window.location.pathname + window.location.search) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [filters]);
   const [timeTick, setTimeTick] = useState(0);
 
   const [verifyMap, setVerifyMap] = useState<Record<number, VerifyState>>({});
