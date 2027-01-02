@@ -43,6 +43,7 @@ func (b *appBackend) ListProductOffers(ctx context.Context, q api.OfferQuery) ([
 		Sort:           q.Sort,
 		Limit:          q.Limit,
 		AfterID:        q.AfterID,
+		Compact:        q.Compact,
 	})
 }
 func (b *appBackend) GetOffer(ctx context.Context, id int64) (*domain.Offer, error) {

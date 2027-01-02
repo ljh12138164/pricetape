@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -58,7 +59,10 @@ const (
 )
 
 type Store struct {
-	pool *pgxpool.Pool
+	pool           *pgxpool.Pool
+	shopStatsMu    sync.RWMutex
+	shopStatsCache map[string]*domain.ShopStabilityStats
+	shopStatsExp   time.Time
 }
 
 func Open(ctx context.Context, dsn string) (Repository, error) {
@@ -645,8 +649,8 @@ func (s *Store) ListProducts(ctx context.Context) ([]domain.ProductSummary, erro
 			COUNT(DISTINCT o.shop_token) FILTER (WHERE o.is_active AND s.enabled) AS shop_count,
 			MAX(GREATEST(o.last_observed_at, COALESCE(o.last_verified_at, o.last_observed_at))) FILTER (WHERE o.is_active AND s.enabled) AS latest_observed_at
 		FROM products p
-		LEFT JOIN offers o ON o.product_slug = p.slug
-		LEFT JOIN shops s ON s.token = o.shop_token
+		LEFT JOIN offers o ON o.product_slug = p.slug AND o.is_active = TRUE
+		LEFT JOIN shops s ON s.token = o.shop_token AND s.enabled = TRUE
 		GROUP BY p.slug
 		ORDER BY p.sort_order ASC, p.slug ASC`)
 	if err != nil {
@@ -680,10 +684,11 @@ type OfferFilter struct {
 	Sort           string // price_asc | price_desc | freshest
 	Limit          int
 	AfterID        *int64 // Stable ID order for reading an entire product across multiple pages.
+	Compact        bool   // Omit raw description and verify_ref for fast list responses.
 }
 
 func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.Offer, error) {
-	if f.Limit <= 0 || f.Limit > 1000 {
+	if f.Limit <= 0 || f.Limit > 2000 {
 		f.Limit = 100
 	}
 	args := []any{f.ProductSlug}
@@ -722,20 +727,26 @@ func (s *Store) ListProductOffers(ctx context.Context, f OfferFilter) ([]domain.
 		conds = append(conds, fmt.Sprintf("o.id > $%d", len(args)))
 		orderBy = "o.id ASC"
 	}
+	descCol := "o.description"
+	verifyRefCol := "o.verify_ref"
+	if f.Compact {
+		descCol = "''"
+		verifyRefCol = "''"
+	}
 	args = append(args, f.Limit)
 	query := fmt.Sprintf(`
 		SELECT
 			o.id, o.shop_token, s.name, s.platform, s.tier, s.verifiable,
-			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name, o.description,
+			o.source_key, o.product_slug, o.delivery_type, o.title, o.variant_name, o.category_name, %s,
 			o.price::double precision, o.currency, o.stock_count, o.in_stock, o.auto_delivery,
 			o.warranty_label, o.risk_flags, o.is_anomaly, o.anomaly_reason,
-			o.source_url, o.verify_ref, s.base_url,
+			o.source_url, %s, s.base_url,
 			o.first_seen_at, o.last_observed_at, o.last_verified_at, o.last_changed_at
 		FROM offers o
 		JOIN shops s ON s.token = o.shop_token
 		WHERE %s
 		ORDER BY %s
-		LIMIT $%d`, strings.Join(conds, " AND "), orderBy, len(args))
+		LIMIT $%d`, descCol, verifyRefCol, strings.Join(conds, " AND "), orderBy, len(args))
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -971,16 +982,38 @@ func (s *Store) enrichOffersMeta(ctx context.Context, offers []domain.Offer) {
 		hRows.Close()
 	}
 
-	// 2. Batched objective shop stability stats (tracked days, 7d collect success, in-stock & anomaly rates).
-	statsByShop := make(map[string]*domain.ShopStabilityStats, len(shopTokens))
-	if sRows, err := s.pool.Query(ctx, `
+	// 2. Cached objective shop stability stats (60s TTL across all enabled shops to avoid 200k-row collect_runs scans per request).
+	statsByShop := s.getShopStabilityStats(ctx)
+
+	for i := range offers {
+		if agg, ok := histByID[offers[i].ID]; ok {
+			domain.ApplyHistoryStats(&offers[i], agg.allLow, agg.low30d, agg.samples)
+		}
+		if st, ok := statsByShop[offers[i].ShopToken]; ok {
+			offers[i].ShopStats = st
+		}
+	}
+}
+
+func (s *Store) getShopStabilityStats(ctx context.Context) map[string]*domain.ShopStabilityStats {
+	now := time.Now()
+	s.shopStatsMu.RLock()
+	if s.shopStatsCache != nil && now.Before(s.shopStatsExp) {
+		cached := s.shopStatsCache
+		s.shopStatsMu.RUnlock()
+		return cached
+	}
+	s.shopStatsMu.RUnlock()
+
+	statsByShop := make(map[string]*domain.ShopStabilityStats, 400)
+	sRows, err := s.pool.Query(ctx, `
 		WITH run_stats AS (
 			SELECT
 				shop_token,
 				COUNT(*)::int AS total_7d,
 				COUNT(*) FILTER (WHERE status = 'ok')::int AS ok_7d
 			FROM collect_runs
-			WHERE shop_token = ANY($1) AND started_at >= NOW() - INTERVAL '7 days'
+			WHERE started_at >= NOW() - INTERVAL '7 days'
 			GROUP BY shop_token
 		),
 		offer_stats AS (
@@ -990,7 +1023,7 @@ func (s *Store) enrichOffersMeta(ctx context.Context, offers []domain.Offer) {
 				COUNT(*) FILTER (WHERE in_stock)::int AS stock_cnt,
 				COUNT(*) FILTER (WHERE is_anomaly)::int AS anom_cnt
 			FROM offers
-			WHERE shop_token = ANY($1) AND is_active = TRUE
+			WHERE is_active = TRUE
 			GROUP BY shop_token
 		)
 		SELECT
@@ -1004,39 +1037,38 @@ func (s *Store) enrichOffersMeta(ctx context.Context, offers []domain.Offer) {
 		FROM shops s
 		LEFT JOIN run_stats r ON r.shop_token = s.token
 		LEFT JOIN offer_stats o ON o.shop_token = s.token
-		WHERE s.token = ANY($1)`, shopTokens); err == nil {
-		for sRows.Next() {
-			var tok string
-			var tracked, total7d, ok7d, activeCnt, stockCnt, anomCnt int
-			if sRows.Scan(&tok, &tracked, &total7d, &ok7d, &activeCnt, &stockCnt, &anomCnt) == nil {
-				st := &domain.ShopStabilityStats{
-					TrackedDays:   tracked,
-					CollectRuns7d: total7d,
-				}
-				if total7d >= 3 {
-					r := math.Round((float64(ok7d)/float64(total7d))*1000) / 10
-					st.CollectSuccessRate7d = &r
-				}
-				if activeCnt > 0 {
-					sr := math.Round((float64(stockCnt)/float64(activeCnt))*1000) / 10
-					ar := math.Round((float64(anomCnt)/float64(activeCnt))*1000) / 10
-					st.InStockRate = &sr
-					st.AnomalyRate = &ar
-				}
-				statsByShop[tok] = st
+		WHERE s.enabled = TRUE`)
+	if err != nil {
+		return statsByShop
+	}
+	for sRows.Next() {
+		var tok string
+		var tracked, total7d, ok7d, activeCnt, stockCnt, anomCnt int
+		if sRows.Scan(&tok, &tracked, &total7d, &ok7d, &activeCnt, &stockCnt, &anomCnt) == nil {
+			st := &domain.ShopStabilityStats{
+				TrackedDays:   tracked,
+				CollectRuns7d: total7d,
 			}
+			if total7d >= 3 {
+				r := math.Round((float64(ok7d)/float64(total7d))*1000) / 10
+				st.CollectSuccessRate7d = &r
+			}
+			if activeCnt > 0 {
+				sr := math.Round((float64(stockCnt)/float64(activeCnt))*1000) / 10
+				ar := math.Round((float64(anomCnt)/float64(activeCnt))*1000) / 10
+				st.InStockRate = &sr
+				st.AnomalyRate = &ar
+			}
+			statsByShop[tok] = st
 		}
-		sRows.Close()
 	}
+	sRows.Close()
 
-	for i := range offers {
-		if agg, ok := histByID[offers[i].ID]; ok {
-			domain.ApplyHistoryStats(&offers[i], agg.allLow, agg.low30d, agg.samples)
-		}
-		if st, ok := statsByShop[offers[i].ShopToken]; ok {
-			offers[i].ShopStats = st
-		}
-	}
+	s.shopStatsMu.Lock()
+	s.shopStatsCache = statsByShop
+	s.shopStatsExp = time.Now().Add(60 * time.Second)
+	s.shopStatsMu.Unlock()
+	return statsByShop
 }
 
 func detectChangeEvent(oldPrice, newPrice float64, oldCurrency, newCurrency string, oldInStock, newInStock bool) string {

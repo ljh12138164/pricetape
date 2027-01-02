@@ -212,18 +212,40 @@ export function PriceBoard({ initialSlug = "chatgpt-plus", initialProducts, init
     setDetailOfferId(null);
     setShowAllRows(false);
 
-    fetchAllOffers(activeSlug, ctrl.signal)
-      .then(setRawOffers)
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        if (!isUsingSeed) {
-          setErrorMsg(err instanceof Error ? err.message : "价格加载失败");
-        }
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setLoadingOffers(false);
-      });
+    const runFetch = () => {
+      fetchAllOffers(activeSlug, ctrl.signal)
+        .then(setRawOffers)
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          if (!isUsingSeed) {
+            setErrorMsg(err instanceof Error ? err.message : "价格加载失败");
+          }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setLoadingOffers(false);
+        });
+    };
 
+    if (isUsingSeed && reloadTick === 0) {
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof w.requestIdleCallback === "function") {
+        const idleId = w.requestIdleCallback(runFetch, { timeout: 1200 });
+        return () => {
+          w.cancelIdleCallback?.(idleId);
+          ctrl.abort();
+        };
+      }
+      const tid = window.setTimeout(runFetch, 800);
+      return () => {
+        window.clearTimeout(tid);
+        ctrl.abort();
+      };
+    }
+
+    runFetch();
     return () => ctrl.abort();
   }, [activeSlug, reloadTick]);
 

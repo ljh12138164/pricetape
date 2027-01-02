@@ -148,6 +148,7 @@ export async function fetchOffers(
     sort?: string;
     limit?: number;
     after_id?: number;
+    compact?: boolean;
   },
   signal?: AbortSignal,
 ): Promise<{ product_slug: string; count: number; offers: Offer[]; next_after_id?: number }> {
@@ -160,6 +161,7 @@ export async function fetchOffers(
   if (params.sort) sp.set("sort", params.sort);
   if (params.limit && params.limit > 0) sp.set("limit", String(params.limit));
   if (params.after_id != null) sp.set("after_id", String(params.after_id));
+  if (params.compact) sp.set("compact", "1");
   const qs = sp.toString();
   const res = await fetch(`/api/v1/products/${encodeURIComponent(slug)}/offers${qs ? "?" + qs : ""}`, {
     headers: { Accept: "application/json" },
@@ -173,7 +175,7 @@ export async function fetchAllOffers(slug: string, signal?: AbortSignal): Promis
   const offers: Offer[] = [];
   let after = 0;
   while (true) {
-    const page = await fetchOffers(slug, { include_anomaly: true, limit: 500, after_id: after }, signal);
+    const page = await fetchOffers(slug, { include_anomaly: true, limit: 2000, after_id: after, compact: true }, signal);
     offers.push(...page.offers);
     if (page.next_after_id == null || page.next_after_id <= after) return offers;
     after = page.next_after_id;

@@ -38,6 +38,12 @@ type OfferQuery struct {
 	Sort           string
 	Limit          int
 	AfterID        *int64
+	Compact        bool
+}
+
+type cachedOffersEntry struct {
+	body []byte
+	exp  time.Time
 }
 
 type Server struct {
@@ -52,6 +58,8 @@ type Server struct {
 	totalShopsCache  int
 	eventsCache      []domain.FeedEvent
 	productsCacheExp time.Time
+	offersMu         sync.RWMutex
+	offersCache      map[string]cachedOffersEntry
 }
 
 func NewServer(backend Backend, publicSiteURL string, verifyRatePerMin int) *Server {
@@ -154,6 +162,9 @@ func (s *Server) invalidateProductsCache() {
 	s.productsCache = nil
 	s.productsCacheExp = time.Time{}
 	s.productsMu.Unlock()
+	s.offersMu.Lock()
+	s.offersCache = nil
+	s.offersMu.Unlock()
 }
 
 func (s *Server) handleProducts(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +193,7 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	if limit <= 0 || limit > 1000 {
+	if limit <= 0 || limit > 2000 {
 		limit = 100
 	}
 	filter := OfferQuery{
@@ -194,6 +205,7 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 		Query:          strings.TrimSpace(q.Get("q")),
 		Sort:           strings.TrimSpace(q.Get("sort")),
 		Limit:          limit,
+		Compact:        parseBoolDefault(q.Get("compact"), false),
 	}
 	if q.Has("after_id") {
 		id, err := strconv.ParseInt(q.Get("after_id"), 10, 64)
@@ -203,6 +215,19 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 		}
 		filter.AfterID = &id
 	}
+
+	cacheKey := slug + "|" + r.URL.RawQuery
+	now := time.Now()
+	s.offersMu.RLock()
+	if entry, ok := s.offersCache[cacheKey]; ok && now.Before(entry.exp) {
+		s.offersMu.RUnlock()
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=15")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(entry.body)
+		return
+	}
+	s.offersMu.RUnlock()
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -214,7 +239,6 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 	if offers == nil {
 		offers = []domain.Offer{}
 	}
-	w.Header().Set("Cache-Control", "public, max-age=10")
 	page := map[string]any{
 		"product_slug": slug,
 		"count":        len(offers),
@@ -223,7 +247,22 @@ func (s *Server) handleProductOffers(w http.ResponseWriter, r *http.Request) {
 	if filter.AfterID != nil && len(offers) == limit {
 		page["next_after_id"] = offers[len(offers)-1].ID
 	}
-	writeJSON(w, http.StatusOK, page)
+	rawBody, err := json.Marshal(page)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to encode offers"})
+		return
+	}
+	s.offersMu.Lock()
+	if s.offersCache == nil || len(s.offersCache) >= 64 {
+		s.offersCache = make(map[string]cachedOffersEntry, 32)
+	}
+	s.offersCache[cacheKey] = cachedOffersEntry{body: rawBody, exp: time.Now().Add(30 * time.Second)}
+	s.offersMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=15")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(rawBody)
 }
 
 func (s *Server) handleOfferDetail(w http.ResponseWriter, r *http.Request) {
